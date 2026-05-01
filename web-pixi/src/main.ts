@@ -7,6 +7,7 @@ import {
   Text,
   Texture,
   TilingSprite,
+  UPDATE_PRIORITY,
 } from 'pixi.js';
 
 const LOGICAL_WIDTH = 1200;
@@ -31,6 +32,7 @@ const PIPE_TOP_ANSWER_Y = 135;
 const PIPE_BOTTOM_ANSWER_Y = 415;
 const PIPE_SHIFT_RANGE = 50;
 const FIRST_PIPE_X = 1500;
+const PIPE_TEXTURE_PADDING_X = 5;
 
 const CLOUD_BASE_Y = 40;
 const CLOUD_SCROLL_FACTOR = 0.3;
@@ -38,6 +40,8 @@ const GROUND_BASE_X = -100;
 
 const BIRD_WIDTH = 40;
 const BIRD_HEIGHT = 30;
+const BIRD_BEAK_LENGTH = 15;
+const BIRD_TEXTURE_PADDING = 4;
 const BIRD_X = 80;
 const BIRD_START_Y = 300;
 const BIRD_DEATH_Y = 685;
@@ -45,6 +49,10 @@ const BIRD_DEATH_Y = 685;
 const HOME_BIRD_SPEED_PER_TICK = 10;
 const HOME_BIRD_VERTICAL_SPEED_PER_TICK = 6;
 const TREE_COUNT = 20;
+const TREE_TEXTURE_WIDTH = 150;
+const TREE_TEXTURE_HEIGHT = 750;
+const TREE_TEXTURE_ORIGIN_X = TREE_TEXTURE_WIDTH / 2;
+const TREE_TEXTURE_ORIGIN_Y = 40;
 
 const MAX_FRAME_DELTA = 0.1;
 
@@ -66,6 +74,27 @@ interface PipeQuestion {
   correctIsBottom: boolean;
 }
 
+interface BirdTextures {
+  rising: Texture;
+  descending: Texture;
+  pivotX: number;
+  pivotY: number;
+}
+
+interface PipeTextures {
+  top: Texture;
+  middle: Texture;
+  bottom: Texture;
+}
+
+interface GameTextures {
+  bird: BirdTextures;
+  cloud: Texture;
+  ground: Texture;
+  tree: Texture;
+  pipe: PipeTextures;
+}
+
 function intersects(a: RectBounds, b: RectBounds): boolean {
   return !(
     a.x + a.width <= b.x ||
@@ -78,20 +107,34 @@ function intersects(a: RectBounds, b: RectBounds): boolean {
 function createTexture(renderer: Renderer, draw: (graphics: Graphics) => void): Texture {
   const graphics = new Graphics();
   draw(graphics);
-  const texture = renderer.generateTexture(graphics);
+  const texture = renderer.generateTexture({
+    target: graphics,
+    resolution: 1,
+    antialias: true,
+  });
   graphics.destroy();
   return texture;
 }
 
+function createGameTextures(renderer: Renderer): GameTextures {
+  return {
+    bird: createBirdTextures(renderer),
+    cloud: createCloudTexture(renderer),
+    ground: createGroundTexture(renderer),
+    tree: createTreeTexture(renderer),
+    pipe: createPipeTextures(renderer),
+  };
+}
+
 function createCloudTexture(renderer: Renderer): Texture {
   return createTexture(renderer, (g) => {
-    g.setStrokeStyle({ width: 4, color: 0x000000, alignment: 0.5 })
-      .roundRect(0, 36, 240, 48, 24)
+    g.roundRect(0, 36, 240, 48, 24)
       .ellipse(45, 32, 45, 30)
       .ellipse(110, 24, 55, 34)
       .ellipse(170, 34, 50, 28)
       .ellipse(210, 30, 38, 24)
-      .fill(0xffffff);
+      .fill(0xffffff)
+      .stroke({ width: 4, color: 0x000000, alignment: 0.5 });
   });
 }
 
@@ -104,17 +147,16 @@ function createGroundTexture(renderer: Renderer): Texture {
     const stripeColors = [0x3fbf3f, 0x33a833, 0x46c146];
 
     // Ground base
-    g.setStrokeStyle({ width: 4, color: 0x000000 })
-      .rect(0, grassHeight, width, dirtHeight)
-      .fill(0x7a401c);
+    g.rect(0, grassHeight, width, dirtHeight)
+      .fill(0x7a401c)
+      .stroke({ width: 4, color: 0x000000 });
 
     // Grass top
-    g.setStrokeStyle({ width: 4, color: 0x000000 })
-      .rect(0, 0, width, grassHeight)
-      .fill(0x3ab049);
+    g.rect(0, 0, width, grassHeight)
+      .fill(0x3ab049)
+      .stroke({ width: 4, color: 0x000000 });
 
     // Grass color variation
-    g.setStrokeStyle({ width: 0 });
     for (let x = 0; x < width; x += stripeWidth) {
       const color = stripeColors[(x / stripeWidth) % stripeColors.length];
       g.rect(x, 0, stripeWidth, grassHeight)
@@ -122,72 +164,134 @@ function createGroundTexture(renderer: Renderer): Texture {
     }
 
     // Outline between grass and dirt
-    g.setStrokeStyle({ width: 3, color: 0x000000, alignment: 0.5 });
-    g.moveTo(0, grassHeight);
-    g.lineTo(width, grassHeight);
+    g.moveTo(0, grassHeight)
+      .lineTo(width, grassHeight)
+      .stroke({ width: 3, color: 0x000000, alignment: 0.5 });
   });
 }
 
-class Bird extends Container {
-  private readonly body: Graphics;
-  private readonly wing: Graphics;
-  private readonly eye: Graphics;
-  private readonly beak: Graphics;
+function createBirdTextures(renderer: Renderer): BirdTextures {
+  const pivotX = BIRD_TEXTURE_PADDING + BIRD_WIDTH / 2;
+  const pivotY = BIRD_TEXTURE_PADDING + BIRD_HEIGHT / 2;
 
-  constructor() {
-    super();
+  return {
+    rising: createBirdTexture(renderer, false),
+    descending: createBirdTexture(renderer, true),
+    pivotX,
+    pivotY,
+  };
+}
 
-    this.body = new Graphics();
-    this.body.setStrokeStyle({ width: 4, color: 0x000000, alignment: 0.5 })
-      .roundRect(-BIRD_WIDTH / 2, -BIRD_HEIGHT / 2, BIRD_WIDTH, BIRD_HEIGHT, 16)
-      .fill(0xff2d2d);
-
-    this.wing = new Graphics();
-    this.drawWing(false);
-
-    this.eye = new Graphics();
-    this.eye.beginFill(0x000000);
-    this.eye.drawCircle(BIRD_WIDTH / 2 - 8, -BIRD_HEIGHT / 2 + 5, 2);
-    this.eye.endFill();
-
-    this.beak = new Graphics();
-    this.drawBeak();
-
-    this.addChild(this.body, this.wing, this.eye, this.beak);
-  }
-
-  private drawBeak(): void {
-    this.beak.clear();
-    this.beak.setStrokeStyle({ width: 3, color: 0x000000 })
-      .moveTo(BIRD_WIDTH / 2, -6)
-      .lineTo(BIRD_WIDTH / 2 + 15, 0)
-      .lineTo(BIRD_WIDTH / 2, 6)
-      .closePath()
-      .fill(0xffd93b);
-  }
-
-  private drawWing(descending: boolean): void {
+function createBirdTexture(renderer: Renderer, descending: boolean): Texture {
+  return createTexture(renderer, (g) => {
+    const bodyX = BIRD_TEXTURE_PADDING;
+    const bodyY = BIRD_TEXTURE_PADDING;
+    const centerX = bodyX + BIRD_WIDTH / 2;
+    const centerY = bodyY + BIRD_HEIGHT / 2;
     const topY = descending ? -10 : 10;
     const bottomY = descending ? 2 : -2;
-    this.wing.clear();
-    this.wing.setStrokeStyle({ width: 3, color: 0x000000 })
-      .moveTo(-10, bottomY)
-      .lineTo(0, topY)
-      .lineTo(10, bottomY)
+
+    g.roundRect(bodyX, bodyY, BIRD_WIDTH, BIRD_HEIGHT, 16)
+      .fill(0xff2d2d)
+      .stroke({ width: 4, color: 0x000000, alignment: 0.5 });
+
+    g.moveTo(centerX - 10, centerY + bottomY)
+      .lineTo(centerX, centerY + topY)
+      .lineTo(centerX + 10, centerY + bottomY)
       .closePath()
-      .fill(0xff5555, 0.4);
+      .fill({ color: 0xff5555, alpha: 0.4 })
+      .stroke({ width: 3, color: 0x000000 });
+
+    g.circle(bodyX + BIRD_WIDTH - 8, bodyY + 5, 2)
+      .fill(0x000000);
+
+    g.moveTo(bodyX + BIRD_WIDTH, centerY - 6)
+      .lineTo(bodyX + BIRD_WIDTH + BIRD_BEAK_LENGTH, centerY)
+      .lineTo(bodyX + BIRD_WIDTH, centerY + 6)
+      .closePath()
+      .fill(0xffd93b)
+      .stroke({ width: 3, color: 0x000000 });
+  });
+}
+
+function createPipeTextures(renderer: Renderer): PipeTextures {
+  return {
+    top: createPipeSegmentTexture(renderer, PIPE_TOP_HEIGHT),
+    middle: createPipeSegmentTexture(renderer, PIPE_MIDDLE_HEIGHT),
+    bottom: createPipeSegmentTexture(renderer, PIPE_BOTTOM_HEIGHT),
+  };
+}
+
+function createPipeSegmentTexture(renderer: Renderer, height: number): Texture {
+  return createTexture(renderer, (g) => {
+    const capWidth = PIPE_WIDTH + PIPE_TEXTURE_PADDING_X * 2;
+
+    g.rect(PIPE_TEXTURE_PADDING_X, 0, PIPE_WIDTH, height)
+      .fill(0x00a900)
+      .stroke({ width: 4, color: 0x000000 });
+
+    g.roundRect(0, 0, capWidth, 20, 8)
+      .fill(0x00c000)
+      .stroke({ width: 4, color: 0x000000 });
+
+    g.roundRect(0, height - 20, capWidth, 20, 8)
+      .fill(0x00c000)
+      .stroke({ width: 4, color: 0x000000 });
+  });
+}
+
+function createTreeTexture(renderer: Renderer): Texture {
+  return createTexture(renderer, (g) => {
+    g.rect(TREE_TEXTURE_ORIGIN_X - 15, TREE_TEXTURE_ORIGIN_Y + 10, 30, 700)
+      .fill(0x653300)
+      .stroke({ width: 4, color: 0x000000 });
+
+    const leafColor = 0x00a000;
+    const circles = [
+      { x: 0, y: 0 },
+      { x: 0, y: 25 },
+      { x: 28, y: 15 },
+      { x: -28, y: 15 },
+      { x: -38, y: 25 },
+      { x: 38, y: 25 },
+    ];
+
+    for (const circle of circles) {
+      g.ellipse(
+        TREE_TEXTURE_ORIGIN_X + circle.x,
+        TREE_TEXTURE_ORIGIN_Y + circle.y,
+        35,
+        35,
+      )
+        .fill(leafColor)
+        .stroke({ width: 3, color: 0x000000 });
+    }
+  });
+}
+
+class Bird extends Sprite {
+  private descending = false;
+
+  constructor(private readonly birdTextures: BirdTextures) {
+    super(birdTextures.rising);
+    this.pivot.set(birdTextures.pivotX, birdTextures.pivotY);
   }
 
   public setWing(descending: boolean): void {
-    this.drawWing(descending);
+    if (this.descending === descending) {
+      return;
+    }
+
+    this.descending = descending;
+    this.texture = descending ? this.birdTextures.descending : this.birdTextures.rising;
   }
 }
 
 class PipePair {
   public readonly container: Container = new Container();
-  private readonly top: Graphics = new Graphics();
-  private readonly middle: Graphics = new Graphics();
-  private readonly bottom: Graphics = new Graphics();
+  private readonly top: Sprite;
+  private readonly middle: Sprite;
+  private readonly bottom: Sprite;
   private readonly answerTopText: Text;
   private readonly answerBottomText: Text;
   private readonly questionText: Text;
@@ -197,22 +301,8 @@ class PipePair {
   private wrongBounds: RectBounds = { x: 0, y: 0, width: PIPE_WIDTH, height: PIPE_ANSWER_ZONE_HEIGHT };
   private rightBounds: RectBounds = { x: 0, y: 0, width: PIPE_WIDTH, height: PIPE_ANSWER_ZONE_HEIGHT };
 
-  constructor() {
+  constructor(pipeTextures: PipeTextures) {
     const answerStyle = {
-      fontFamily: 'Arial Black, sans-serif',
-      fontSize: 40,
-      fill: 0xffffff,
-      stroke: 0x000000,
-      strokeThickness: 8,
-      align: 'left' as const,
-    };
-
-    this.answerTopText = new Text('', answerStyle);
-    this.answerBottomText = new Text('', answerStyle);
-    this.answerTopText.anchor.set(0, 0.5);
-    this.answerBottomText.anchor.set(0, 0.5);
-
-    this.questionText = new Text('', {
       fontFamily: 'Arial Black, sans-serif',
       fontSize: 40,
       fill: 0xffffff,
@@ -220,7 +310,33 @@ class PipePair {
         color: 0x000000,
         width: 8,
       },
-      align: 'left',
+      align: 'left' as const,
+    };
+
+    this.top = new Sprite(pipeTextures.top);
+    this.middle = new Sprite(pipeTextures.middle);
+    this.bottom = new Sprite(pipeTextures.bottom);
+    this.top.x = -PIPE_TEXTURE_PADDING_X;
+    this.middle.x = -PIPE_TEXTURE_PADDING_X;
+    this.bottom.x = -PIPE_TEXTURE_PADDING_X;
+
+    this.answerTopText = new Text({ text: '', style: answerStyle });
+    this.answerBottomText = new Text({ text: '', style: answerStyle });
+    this.answerTopText.anchor.set(0, 0.5);
+    this.answerBottomText.anchor.set(0, 0.5);
+
+    this.questionText = new Text({
+      text: '',
+      style: {
+        fontFamily: 'Arial Black, sans-serif',
+        fontSize: 40,
+        fill: 0xffffff,
+        stroke: {
+          color: 0x000000,
+          width: 8,
+        },
+        align: 'left',
+      },
     });
     this.questionText.anchor.set(0, 0.5);
 
@@ -232,23 +348,8 @@ class PipePair {
       this.answerBottomText,
       this.questionText,
     );
-    this.drawPipeGraphics(this.top, PIPE_TOP_HEIGHT);
-    this.drawPipeGraphics(this.middle, PIPE_MIDDLE_HEIGHT);
-    this.drawPipeGraphics(this.bottom, PIPE_BOTTOM_HEIGHT);
     this.applyShift(0);
     this.updateAnswerLayout();
-  }
-
-  private drawPipeGraphics(graphics: Graphics, height: number): void {
-    graphics.clear();
-    graphics.setStrokeStyle({ width: 4, color: 0x000000 });
-    graphics.rect(0, 0, PIPE_WIDTH, height)
-      .fill(0x00a900);
-    graphics.roundRect(-5, 0, PIPE_WIDTH + 10, 20, 8)
-      .fill(0x00c000);
-    graphics.roundRect(-5, height - 20, PIPE_WIDTH + 10, 20, 8)
-      .fill(0x00c000);
-    graphics.cacheAsTexture(true);
   }
 
   public setX(x: number): void {
@@ -352,7 +453,7 @@ class PipePair {
 interface TreeInstance {
   baseX: number;
   initialBase: number;
-  sprite: Container;
+  sprite: Sprite;
   height: number;
 }
 
@@ -361,45 +462,55 @@ class Game {
   private readonly playfield: Container = new Container();
   private readonly pipeContainer: Container = new Container();
   private readonly pipes: PipePair[] = [];
-  private readonly bird: Bird = new Bird();
+  private readonly bird: Bird;
   private readonly idleBirds: Container = new Container();
-  private readonly homeBird: Bird = new Bird();
-  private readonly homeBirdGhost: Bird = new Bird();
-  private readonly scoreText: Text = new Text('0', {
-    fontFamily: 'Arial Black, sans-serif',
-    fontSize: 96,
-    fill: 0xffffff,
-    stroke: {
-      color: 0x000000,
-      width: 10,
-    },
-    align: 'center',
-  });
-  private readonly fpsText: Text = new Text('FPS: 0', {
-    fontFamily: 'Arial Black, sans-serif',
-    fontSize: 32,
-    fill: 0xffffff,
-    stroke: {
-      color: 0x000000,
-      width: 6,
+  private readonly homeBird: Bird;
+  private readonly homeBirdGhost: Bird;
+  private readonly scoreText: Text = new Text({
+    text: '0',
+    style: {
+      fontFamily: 'Arial Black, sans-serif',
+      fontSize: 96,
+      fill: 0xffffff,
+      stroke: {
+        color: 0x000000,
+        width: 10,
+      },
+      align: 'center',
     },
   });
-  private readonly titleText: Text = new Text('Flappy Nerd', {
-    fontFamily: 'Arial Black, sans-serif',
-    fontSize: 120,
-    fill: 0xffffff,
-    stroke: {
-      color: 0x000000,
-      width: 14,
+  private readonly fpsText: Text = new Text({
+    text: 'FPS: 0',
+    style: {
+      fontFamily: 'Arial Black, sans-serif',
+      fontSize: 32,
+      fill: 0xffffff,
+      stroke: {
+        color: 0x000000,
+        width: 6,
+      },
     },
-    align: 'center',
   });
-  private readonly background: Sprite;
+  private readonly titleText: Text = new Text({
+    text: 'Flappy Nerd',
+    style: {
+      fontFamily: 'Arial Black, sans-serif',
+      fontSize: 120,
+      fill: 0xffffff,
+      stroke: {
+        color: 0x000000,
+        width: 14,
+      },
+      align: 'center',
+    },
+  });
   private readonly debugGraphics: Graphics = new Graphics();
   private readonly cloudLayer: TilingSprite;
   private readonly frontGround: TilingSprite;
   private readonly treeContainer: Container = new Container();
   private readonly trees: TreeInstance[] = [];
+  private readonly pipeTextures: PipeTextures;
+  private readonly treeTexture: Texture;
 
   private birdWorldX = BIRD_X;
   private birdY = BIRD_START_Y;
@@ -416,36 +527,37 @@ class Game {
   private homeBirdY = BIRD_START_Y;
   private homeBirdVelocity = -HOME_BIRD_VERTICAL_SPEED_PER_TICK;
 
-  constructor(world: Container, renderer: Renderer) {
+  constructor(world: Container, textures: GameTextures) {
     this.world = world;
-
+    this.bird = new Bird(textures.bird);
+    this.homeBird = new Bird(textures.bird);
+    this.homeBirdGhost = new Bird(textures.bird);
+    this.pipeTextures = textures.pipe;
+    this.treeTexture = textures.tree;
     this.world.addChild(this.playfield);
-    this.playfield.sortableChildren = true;
 
-    this.background = new Sprite(Texture.WHITE);
-    this.background.tint = 0x5efeee;
-    this.background.width = LOGICAL_WIDTH;
-    this.background.height = LOGICAL_HEIGHT;
-    this.background.position.set(0, 0);
-    this.playfield.addChild(this.background);
-
-    this.cloudLayer = new TilingSprite(createCloudTexture(renderer), LOGICAL_WIDTH + 400, 90);
+    this.cloudLayer = new TilingSprite({
+      texture: textures.cloud,
+      width: LOGICAL_WIDTH + 400,
+      height: 90,
+    });
     this.cloudLayer.position.set(0, CLOUD_BASE_Y);
     this.playfield.addChild(this.cloudLayer);
-
-    const groundTexture = createGroundTexture(renderer);
 
     this.playfield.addChild(this.treeContainer);
     this.createTrees();
 
-    this.pipeContainer.sortableChildren = false;
     this.playfield.addChild(this.pipeContainer);
 
     this.bird.position.set(BIRD_X, this.birdY);
     this.bird.visible = false;
     this.playfield.addChild(this.bird);
 
-    this.frontGround = new TilingSprite(groundTexture, LOGICAL_WIDTH + 400, groundTexture.height);
+    this.frontGround = new TilingSprite({
+      texture: textures.ground,
+      width: LOGICAL_WIDTH + 400,
+      height: textures.ground.height,
+    });
     this.frontGround.y = 730;
     this.frontGround.x = GROUND_BASE_X;
     this.playfield.addChild(this.frontGround);
@@ -465,62 +577,30 @@ class Game {
     this.titleText.position.set(LOGICAL_WIDTH / 2, 150);
     this.world.addChild(this.titleText);
 
+    this.createPipes();
     if (debugEnabled) {
-      this.debugGraphics.zIndex = 5000;
       this.playfield.addChild(this.debugGraphics);
     }
-
-    this.createPipes();
     this.reset();
   }
 
   private createTrees(): void {
     for (let i = 0; i < TREE_COUNT; i += 1) {
-      const tree = this.buildTree();
+      const sprite = new Sprite(this.treeTexture);
+      sprite.pivot.set(TREE_TEXTURE_ORIGIN_X, TREE_TEXTURE_ORIGIN_Y);
       const baseX = FIRST_PIPE_X + i * PIPE_SPACING;
-      tree.sprite.x = baseX;
-      tree.sprite.y = tree.height;
-      this.treeContainer.addChild(tree.sprite);
-      this.trees.push({ baseX, initialBase: baseX, sprite: tree.sprite, height: tree.height });
+      const height = 300 + Math.random() * 300;
+      sprite.x = baseX;
+      sprite.y = height;
+      this.treeContainer.addChild(sprite);
+      this.trees.push({ baseX, initialBase: baseX, sprite, height });
     }
-  }
-
-  private buildTree(): { sprite: Container; height: number } {
-    const height = 300 + Math.random() * 300;
-    const container = new Container();
-
-    const trunk = new Graphics();
-    trunk.setStrokeStyle({ width: 4, color: 0x000000 });
-    trunk.rect(-15, 10, 30, 700)
-      .fill(0x653300);
-    container.addChild(trunk);
-
-    const outlineColor = 0x000000;
-    const leafColor = 0x00a000;
-    const circles = [
-      { x: 0, y: 0 },
-      { x: 0, y: 25 },
-      { x: 28, y: 15 },
-      { x: -28, y: 15 },
-      { x: -38, y: 25 },
-      { x: 38, y: 25 },
-    ];
-    for (const circle of circles) {
-      const leaf = new Graphics();
-      leaf.setStrokeStyle({ width: 3, color: outlineColor });
-      leaf.ellipse(circle.x, circle.y, 35, 35)
-        .fill(leafColor);
-      container.addChild(leaf);
-    }
-
-    container.cacheAsTexture(true);
-    return { sprite: container, height };
   }
 
   private createPipes(): void {
     const pipeCount = 6;
     for (let i = 0; i < pipeCount; i += 1) {
-      const pipe = new PipePair();
+      const pipe = new PipePair(this.pipeTextures);
       this.pipeContainer.addChild(pipe.container);
       pipe.setQuestion(this.generateQuestion());
       this.pipes.push(pipe);
@@ -735,13 +815,13 @@ class Game {
 
     if (debugEnabled) {
       this.debugGraphics.clear();
-      this.debugGraphics.setStrokeStyle({ width: 2, color: 0xff0000, alpha: 0.8 });
       this.debugGraphics.rect(
         this.birdWorldX - BIRD_WIDTH / 2,
         this.birdY - BIRD_HEIGHT / 2,
         BIRD_WIDTH,
         BIRD_HEIGHT,
-      );
+      )
+        .stroke({ width: 2, color: 0xff0000, alpha: 0.8 });
       for (const pipe of this.pipes) {
         const top = pipe.getTopBounds();
         const middle = pipe.getMiddleBounds();
@@ -749,23 +829,24 @@ class Game {
         const wrong = pipe.getWrongBounds();
         const right = pipe.getRightBounds();
 
-        this.debugGraphics.setStrokeStyle({ width: 2, color: 0x0000ff, alpha: 0.7 });
-        this.debugGraphics.rect(top.x, top.y, top.width, top.height);
-        this.debugGraphics.rect(bottom.x, bottom.y, bottom.width, bottom.height);
-        this.debugGraphics.rect(middle.x, middle.y, middle.width, middle.height);
+        this.debugGraphics.rect(top.x, top.y, top.width, top.height)
+          .stroke({ width: 2, color: 0x0000ff, alpha: 0.7 });
+        this.debugGraphics.rect(bottom.x, bottom.y, bottom.width, bottom.height)
+          .stroke({ width: 2, color: 0x0000ff, alpha: 0.7 });
+        this.debugGraphics.rect(middle.x, middle.y, middle.width, middle.height)
+          .stroke({ width: 2, color: 0x0000ff, alpha: 0.7 });
 
-        this.debugGraphics.setStrokeStyle({ width: 2, color: 0xff0000, alpha: 0.5 });
-        this.debugGraphics.rect(wrong.x, wrong.y, wrong.width, wrong.height);
+        this.debugGraphics.rect(wrong.x, wrong.y, wrong.width, wrong.height)
+          .stroke({ width: 2, color: 0xff0000, alpha: 0.5 });
 
-        this.debugGraphics.setStrokeStyle({ width: 2, color: 0x00ff00, alpha: 0.5 });
-        this.debugGraphics.rect(right.x, right.y, right.width, right.height);
+        this.debugGraphics.rect(right.x, right.y, right.width, right.height)
+          .stroke({ width: 2, color: 0x00ff00, alpha: 0.5 });
       }
     }
   }
 
   private updateParallax(): void {
     const scroll = this.scrollDistance;
-    this.background.x = scroll;
 
     this.cloudLayer.x = scroll;
     this.cloudLayer.tilePosition.x = -scroll * CLOUD_SCROLL_FACTOR;
@@ -838,20 +919,39 @@ async function bootstrap(): Promise<void> {
 
   const app = new Application();
   await app.init({
-    view: canvas,
-    preference: 'webgpu',
+    canvas,
+    preference: ['webgpu', 'webgl'],
+    backgroundColor: 0x5efeee,
     backgroundAlpha: 1,
-    antialias: true,
+    antialias: false,
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     resizeTo: container,
+    autoStart: false,
+    powerPreference: 'high-performance',
+    webgpu: {
+      powerPreference: 'high-performance',
+    },
+    webgl: {
+      powerPreference: 'high-performance',
+    },
+    eventMode: 'none',
+    eventFeatures: {
+      move: false,
+      globalMove: false,
+      click: false,
+      wheel: false,
+    },
+    gcActive: true,
+    gcMaxUnusedTime: 120_000,
+    gcFrequency: 60_000,
   });
 
   const world = new Container();
-  world.sortableChildren = true;
   app.stage.addChild(world);
 
-  const game = new Game(world, app.renderer);
+  const gameTextures = createGameTextures(app.renderer);
+  const game = new Game(world, gameTextures);
   const gameInput = new GameInput(() => game.flap());
   gameInput.initialize(canvas, button);
 
@@ -871,19 +971,25 @@ async function bootstrap(): Promise<void> {
   };
 
   resize();
-  window.addEventListener('resize', resize);
+  app.renderer.on('resize', resize);
 
   if (uncappedRender) {
     app.ticker.maxFPS = 0;
   }
 
-  app.ticker.add((ticker) => {
-    const rawDeltaSeconds = ticker.elapsedMS / 1000;
-    const dt = Math.min(rawDeltaSeconds, MAX_FRAME_DELTA);
-    game.update(dt);
-    game.syncSprites();
-    game.updateFpsCounter(rawDeltaSeconds);
-  });
+  app.ticker.add(
+    (ticker) => {
+      const rawDeltaSeconds = ticker.elapsedMS / 1000;
+      const dt = Math.min(rawDeltaSeconds, MAX_FRAME_DELTA);
+      game.update(dt);
+      game.syncSprites();
+      game.updateFpsCounter(rawDeltaSeconds);
+    },
+    undefined,
+    UPDATE_PRIORITY.HIGH,
+  );
+
+  app.start();
 }
 
 bootstrap();
