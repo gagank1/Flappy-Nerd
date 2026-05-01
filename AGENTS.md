@@ -44,11 +44,15 @@ npm run build
 
 There is no configured test suite or linter at the time of writing. `npm run build` performs TypeScript checking and the Vite production build.
 
+If you start a local dev server, preview server, headless browser, or CDP debugging session while validating changes, close it before handing off unless the user explicitly asks you to leave it running.
+
 ## Runtime Behavior
 
 The game is a 1200 by 800 logical Pixi scene scaled to fit the browser viewport. Most constants in `main.ts` are tuned around that coordinate system, so changes to world dimensions, bird size, pipe geometry, or ground positions can affect collision and scoring.
 
-Pixi is initialized with `preference: 'webgpu'`, antialiasing, capped device pixel ratio, `autoDensity`, and `resizeTo: container`. Pixi can fall back depending on browser support.
+Pixi is initialized with `preference: ['webgpu', 'webgl']`, an opaque background, main-renderer antialiasing disabled, capped device pixel ratio, `autoDensity`, `resizeTo: container`, high-performance GPU hints, and current Pixi v8 GC options. WebGPU is preferred, but renderer preference is not a guarantee; browser validation should confirm the actual context/renderer path when WebGPU behavior matters.
+
+Pixi's internal event processing is mostly disabled because game input is handled with DOM listeners on the canvas, button, and window. If adding Pixi-managed interactive objects later, re-enable only the required event features and use explicit `eventMode`, `hitArea`, and `interactiveChildren` settings to keep hit testing cheap.
 
 The simulation uses a fixed-feel conversion from the original 12 ms Swing timer:
 
@@ -62,12 +66,29 @@ The ticker supplies real elapsed seconds, clamps large deltas, converts to origi
 
 `web-pixi/src/main.ts` is organized around these pieces:
 
-- Texture helpers: `createTexture`, `createCloudTexture`, `createGroundTexture`.
-- `Bird`: Pixi container for the player/idle bird, including body, wing, eye, and beak graphics.
-- `PipePair`: Three pipe segments, answer text, question text, answer-zone collision bounds, and pipe shift/layout logic.
+- Texture helpers: `createTexture`, `createGameTextures`, and generated texture builders for clouds, ground, bird states, pipes, and trees.
+- `Bird`: Sprite wrapper that swaps between pre-generated rising/descending bird textures instead of redrawing vector graphics per frame.
+- `PipePair`: Three shared-texture pipe segment sprites, answer text, question text, answer-zone collision bounds, and pipe shift/layout logic.
 - `Game`: Owns world containers, state, generated scenery, physics, pipe recycling, collision detection, scoring, debug drawing, FPS counter, and sprite synchronization.
 - `GameInput`: Keyboard, pointer, click, touch, and programmatic flap handling.
 - `bootstrap`: Pixi app initialization, resize scaling, input binding, global hook binding, and ticker loop.
+
+## Pixi Performance Guidance
+
+Profile before optimizing. Use browser DevTools performance/GPU tools and runtime screenshots when visual behavior matters, then apply targeted changes.
+
+- Prefer shared `Texture` + `Sprite`/`TilingSprite` for static or repeated art. Generated art should usually be rendered once with `renderer.generateTexture()` and reused, rather than kept as live complex `Graphics` objects.
+- Keep per-frame work to property updates: position, rotation, visibility, tile offset, and occasional texture swaps. Avoid clearing/redrawing `Graphics`, rebuilding text, or allocating display objects in the ticker.
+- Recycle gameplay objects. Pipes and scenery should move/reseed/reuse existing display objects rather than being destroyed and recreated during play.
+- Be batching-aware. Keep scene child order intentional, group similar renderable types where practical, avoid unnecessary blend mode changes, and avoid `sortableChildren` unless dynamic z-ordering is genuinely needed.
+- Use `Text` carefully. Canvas `Text` re-renders and uploads when its string changes, so update it only when the value changes. Consider `BitmapText` for high-frequency counters, timers, or many repeated labels.
+- Treat `cacheAsTexture()` as a targeted tool for complex static subtrees, not a default. It trades draw calls for GPU memory, must be refreshed after child changes, and should be disabled before destroying cached containers.
+- Use culling only when it pays for itself. Pixi culling adds CPU bounds checks; it helps when many objects are off-screen and rendering is the bottleneck, but can hurt small scenes or CPU-bound frames.
+- Keep resolution and antialiasing conservative. Raising resolution from 1 to 2 quadruples pixel work, and antialiasing has a GPU cost. Preserve the capped device pixel ratio and main-renderer antialias setting unless profiling on target hardware supports a change.
+- Use current Pixi v8 GC options (`gcActive`, `gcMaxUnusedTime`, `gcFrequency`). Avoid deprecated `textureGC*` and `renderableGC*` options in new code.
+- Use `PrepareSystem` only for large asset or scene transitions that visibly hitch on first render. It requires explicit `import 'pixi.js/prepare'` and adds code path/bundle cost, so keep it justified.
+- If introducing external assets, prefer atlases/spritesheets over many individual textures so sprites can batch and GPU uploads stay predictable.
+- When destroying objects, remove them from their parent first and destroy deliberately. For many textures/resources, stagger destruction across frames to avoid a visible pause.
 
 ## Input And Integration Hooks
 
