@@ -27,7 +27,9 @@ The image serves the Vite build, including the tracked `web-pixi/src/assets/blin
 
 ## Production
 
-The `blinky-bird` Cloud Run service runs in `us-west1` in the `blinky-bird-kaushik` project. It serves the game from nginx with request-based billing and scales to zero when idle. Firebase Hosting manages HTTPS for `bird.kaushikcodes.com` and forwards requests to Cloud Run. Namecheap holds the `bird` CNAME pointing to `blinky-bird-kaushik.web.app`. Firebase Hosting shows the DNS verification and certificate status. [Default Hosting URL](https://blinky-bird-kaushik.web.app) · [Direct Cloud Run URL](https://blinky-bird-768628797249.us-west1.run.app)
+The `blinky-bird` Cloud Run service runs in `us-west1` in the `blinky-bird-kaushik` project. It serves the game from nginx with request-based billing and scales to zero when idle. Firebase Hosting manages HTTPS for `bird.kaushikcodes.com` and forwards requests to Cloud Run. [Default Hosting URL](https://blinky-bird-kaushik.web.app) · [Direct Cloud Run URL](https://blinky-bird-768628797249.us-west1.run.app)
+
+The custom domain uses Firebase Hosting's Advanced Setup. In Namecheap, keep the `bird` ownership TXT record with value `hosting-site=blinky-bird-kaushik`. Add an `A` record for `bird` pointing to `199.36.158.100` to route traffic. Firebase Hosting shows the certificate status and any DNS challenges. [Firebase advanced setup](https://firebase.google.com/docs/hosting/custom-domain#advanced_setup)
 
 ### Release a commit
 
