@@ -20,7 +20,7 @@ npx playwright install chromium
 npm test
 ```
 
-The production bundle is emitted to `dist/`. Playwright covers flight timing, touch and keyboard input, display changes, eye preprocessing, blink gating, and the camera lifecycle. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
+The production bundle is emitted to `dist/`. Playwright covers flight timing, touch and keyboard input, display changes, eye preprocessing, blink gating, and the camera lifecycle. The camera opt-in test downloads the two WASM runtimes from jsDelivr. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
 
 ## Previewing the production build
 
@@ -47,7 +47,9 @@ The game requests 640 × 480 at an ideal 60 FPS. It reads the camera track in a 
 
 CPU BlazeFace locates the face and eyes. Single-threaded ONNX Runtime Web runs FP32 BlinkNet on both normalized 64 × 64 eye crops in one call. Both eyes must first have a closed probability below 0.30. A single fresh frame with both eyes at or above 0.925 triggers `window.triggerJump()`. Another jump requires reopening both eyes and a 250 ms cooldown. Missing tracking and gaps over 150 ms disarm the gate.
 
-The game loads its detector, classifier, and WASM binaries from the same origin when the camera is opened. The BlazeFace short-range model uses the Apache 2.0 license. The shipped BlinkNet model comes from checkpoint `blink-epoch001-val_best_f10.9942.pt`. [BlazeFace model card](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf) · [License](public/BLINK-CAMERA-LICENSE.txt) · [BlinkNet model and export decisions](https://github.com/gagank1/blinknet/blob/main/PROJECT_CONTEXT.md)
+On camera opt-in, the game loads the detector and classifier models from its own origin. It downloads the MediaPipe and ONNX Runtime WASM binaries from jsDelivr using the versions pinned in `package.json`. Keep the dependency versions exact so the CDN binaries match their JavaScript loaders.
+
+The BlazeFace short-range model uses the Apache 2.0 license. The shipped BlinkNet model comes from checkpoint `blink-epoch001-val_best_f10.9942.pt`. [BlazeFace model card](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf) · [License](public/BLINK-CAMERA-LICENSE.txt) · [BlinkNet model and export decisions](https://github.com/gagank1/blinknet/blob/main/PROJECT_CONTEXT.md)
 
 For troubleshooting, `?blink=off` shows the crops without sending jumps, `?capture=callback` selects video callbacks, and `?capture=processor` requires the direct worker. Use `?replay=/path/to/clip.mp4` to process a same-origin clip. To adjust sensitivity, set `?closed=0.90` to a probability above 0.30 and below 1.
 

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 test('a browser canvas crop produces the same float32 tensor as Python', async ({ page }) => {
   await page.goto('/');
@@ -20,7 +23,7 @@ test('a browser canvas crop produces the same float32 tensor as Python', async (
   expect(digest).toBe('22785022c851fb7bfbc80cbc8ecf2c8a62b11dd788f098f2041e03c7d025af5f');
 });
 
-test('the first camera opt-in loads the local detector and classifier and processes live frames', async ({ page, baseURL }) => {
+test('the first camera opt-in loads the local models and CDN runtimes and processes live frames', async ({ page, baseURL }) => {
   const assets = [];
   page.on('request', request => {
     const url = new URL(request.url());
@@ -52,10 +55,14 @@ test('the first camera opt-in loads the local detector and classifier and proces
   await enable.click();
   await expect(page.getByRole('status')).toContainText('Center one face', { timeout: 15000 });
   expect(await page.evaluate(() => window.cameraRequests)).toBe(1);
-  expect(assets.some(url => url.pathname.endsWith('.wasm'))).toBe(true);
-  expect(assets.some(url => url.pathname.endsWith('.tflite'))).toBe(true);
-  expect(assets.some(url => url.pathname.endsWith('.onnx'))).toBe(true);
-  expect(assets.every(url => url.origin === new URL(baseURL).origin)).toBe(true);
+  const runtimes = assets.filter(url => url.pathname.endsWith('.wasm')).map(url => url.href);
+  expect(runtimes.sort()).toEqual([
+    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${dependencies['@mediapipe/tasks-vision']}/wasm/vision_wasm_module_internal.wasm`,
+    `https://cdn.jsdelivr.net/npm/onnxruntime-web@${dependencies['onnxruntime-web']}/dist/ort-wasm-simd-threaded.wasm`,
+  ]);
+  const origin = new URL(baseURL).origin;
+  expect(assets.some(url => url.origin === origin && url.pathname.endsWith('.tflite'))).toBe(true);
+  expect(assets.some(url => url.origin === origin && url.pathname.endsWith('.onnx'))).toBe(true);
   await page.getByRole('button', { name: 'Stop camera' }).click();
 });
 

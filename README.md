@@ -16,9 +16,29 @@ Open <http://localhost:5173>. Select **Enable blink controls** and allow the fro
 
 ```bash
 docker build -t flappy-nerd .
-docker run -it --rm -p 8080:80 flappy-nerd
+docker run -it --rm -p 8080:8080 flappy-nerd
 ```
 
 Open <http://localhost:8080>. Blinky Bird prefers WebGPU and falls back to WebGL.
 
 Blink controls require localhost or HTTPS. [Development guide, camera setup, and measurements](web-pixi/README.md)
+
+The image serves the Vite build, including the tracked `web-pixi/src/assets/blinknet-fp32.onnx` model and the face detector. nginx listens on `PORT` (defaults to `8080`).
+
+## Production
+
+The `blinky-bird` Cloud Run service runs in `us-west1` in the `blinky-bird-kaushik` project. It serves the game from nginx with request-based billing and scales to zero when idle. Firebase Hosting manages HTTPS for `bird.kaushikcodes.com` and forwards requests to Cloud Run. Namecheap holds the `bird` CNAME pointing to `blinky-bird-kaushik.web.app`. Firebase Hosting shows the DNS verification and certificate status. [Default Hosting URL](https://blinky-bird-kaushik.web.app) · [Direct Cloud Run URL](https://blinky-bird-768628797249.us-west1.run.app)
+
+### Release a commit
+
+From a clean checkout of the release commit, run these commands at the repository root with Docker and an authenticated `gcloud` CLI.
+
+```bash
+image="us-west1-docker.pkg.dev/blinky-bird-kaushik/blinky-bird/game:$(git rev-parse --short HEAD)"
+gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
+docker build --platform linux/amd64 -t "$image" .
+docker push "$image"
+gcloud run deploy blinky-bird --image="$image" --project=blinky-bird-kaushik --region=us-west1 --quiet
+```
+
+After deploying, open the Hosting URL in a fresh browser session and enable blink controls. Both `.wasm` requests should go to jsDelivr. The BlazeFace `.tflite` and BlinkNet `.onnx` models should load from the game origin. In Chrome, a fresh blink-enabled visit used about 1.39 MB of Firebase transfer after moving the runtimes to jsDelivr, down from 27.4 MB with both binaries served by the game.
