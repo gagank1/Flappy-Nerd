@@ -42,7 +42,7 @@ cd web-pixi
 npm run build
 ```
 
-There is no configured test suite or linter at the time of writing. `npm run build` performs TypeScript checking and the Vite production build.
+`npm run build` performs TypeScript checking and the Vite production build. Camera preprocessing, blink gating, and camera lifecycle tests run with `npm test` from `web-pixi/`.
 
 If you start a local dev server, preview server, headless browser, or CDP debugging session while validating changes, close it before handing off unless the user explicitly asks you to leave it running.
 
@@ -69,7 +69,7 @@ The ticker supplies real elapsed seconds, clamps large deltas, converts to origi
 - Texture helpers: `createTexture`, `createGameTextures`, and generated texture builders for clouds, ground, bird states, pipes, and trees.
 - `Bird`: Sprite wrapper that swaps between pre-generated rising/descending bird textures instead of redrawing vector graphics per frame.
 - `PipePair`: Three shared-texture pipe segment sprites, answer text, question text, answer-zone collision bounds, and pipe shift/layout logic.
-- `Game`: Owns world containers, state, generated scenery, physics, pipe recycling, collision detection, scoring, debug drawing, FPS counter, and sprite synchronization.
+- `Game`: Owns world containers, state, generated scenery, physics, pipe recycling, collision detection, scoring, debug drawing, and sprite synchronization.
 - `GameInput`: Keyboard, pointer, click, touch, and programmatic flap handling.
 - `bootstrap`: Pixi app initialization, resize scaling, input binding, global hook binding, and ticker loop.
 
@@ -131,7 +131,7 @@ The right answer zone does not kill the player. Scoring is computed from `birdWo
 - Ignore `java-og/` and `FlappyNerd.jar` entirely for normal work.
 - Prefer preserving the single-file structure in `main.ts` for small changes. Split files only when a change clearly benefits from it.
 - Use TypeScript strictness already configured in `tsconfig.json`.
-- Keep Pixi drawing APIs and generated graphics consistent with the existing style. There are no external image assets.
+- Keep Pixi drawing APIs and generated graphics consistent with the existing style. The camera models live in `src/assets/` and load when the player opens the camera.
 - Avoid introducing new runtime dependencies unless they materially simplify a requested feature.
 - Be careful with text sizing and positions: answer text and question text are placed in world coordinates and can affect readability inside narrow pipe zones.
 - When changing collision, update both runtime bounds and debug rendering so `?debug=1` remains trustworthy.

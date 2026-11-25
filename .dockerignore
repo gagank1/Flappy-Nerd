@@ -5,3 +5,4 @@
 bin/
 web-pixi/dist/
 web-pixi/node_modules/
+web-pixi/test-results/

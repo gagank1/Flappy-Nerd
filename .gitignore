@@ -10,3 +10,5 @@ hs_err_pid*
 
 web-pixi/dist/
 web-pixi/node_modules/
+web-pixi/test-results/
+.DS_Store
