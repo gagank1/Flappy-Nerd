@@ -1,10 +1,14 @@
-import wasmPath from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import loaderPath from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
+import { dependencies } from '../package.json';
 import type { EyeClassifier } from './blink';
 
 export async function loadEyeClassifier(modelUrl: string, eyeSize: number): Promise<EyeClassifier> {
   const { env, InferenceSession, Tensor } = await import('onnxruntime-web/wasm');
   env.wasm.numThreads = 1;
-  env.wasm.wasmPaths = { wasm: new URL(wasmPath, self.location.href).href };
+  env.wasm.wasmPaths = {
+    mjs: new URL(loaderPath, self.location.href).href,
+    wasm: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${dependencies['onnxruntime-web']}/dist/ort-wasm-simd-threaded.wasm`,
+  };
   const session = await InferenceSession.create(modelUrl, {
     executionProviders: ['wasm'],
     freeDimensionOverrides: { batch: 2 },

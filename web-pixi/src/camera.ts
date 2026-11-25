@@ -1,11 +1,13 @@
 import loaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
-import wasmPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
+import { dependencies } from '../package.json';
 import modelPath from './assets/blaze_face_short_range.tflite?url';
 import fp32Path from './assets/blinknet-fp32.onnx?url';
 import { BlinkGate, DEFAULT_CLOSED_PROBABILITY, MAX_FRAME_AGE_MS } from './blink';
 import type { CameraReply, CameraRequest } from './camera.worker';
 import { EYE_SIZE } from './eye-crop';
 import './camera.css';
+
+const wasmUrl = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${dependencies['@mediapipe/tasks-vision']}/wasm/vision_wasm_module_internal.wasm`;
 
 function eyePreview(id: string) {
   const ctx = (document.getElementById(id) as HTMLCanvasElement).getContext('2d')!;
@@ -217,7 +219,7 @@ export function bindCamera() {
       };
       const absolute = (path: string) => new URL(path, document.baseURI).href;
       worker.postMessage({
-        type: 'init', loaderUrl: absolute(loaderPath), wasmUrl: absolute(wasmPath), modelUrl: absolute(modelPath),
+        type: 'init', loaderUrl: absolute(loaderPath), wasmUrl, modelUrl: absolute(modelPath),
         classifierUrl: previewOnly ? null : absolute(fp32Path),
       } satisfies CameraRequest);
     } catch (error) {
