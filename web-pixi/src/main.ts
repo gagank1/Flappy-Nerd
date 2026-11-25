@@ -145,18 +145,12 @@ class FlightView {
   }
 }
 
-interface GameInput {
-  flap(time?: number): void;
-}
-
 async function bootstrap(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
   const container = document.querySelector<HTMLElement>('#game-container')!;
   const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
   const title = document.querySelector<HTMLElement>('#game-title')!;
   const gameOver = document.querySelector<HTMLElement>('#game-over')!;
-  const action = document.querySelector<HTMLButtonElement>('#game-action')!;
-  const help = document.querySelector<HTMLElement>('#game-help')!;
   const params = new URLSearchParams(location.search);
 
   const app = new Application();
@@ -218,37 +212,15 @@ async function bootstrap(): Promise<void> {
     time = nextTime;
     flight.advance(elapsed / 1000);
   }
-  const gameInput: GameInput = {
-    flap(inputTime = performance.now()) {
-      if (document.hidden) return;
-      const now = performance.now();
-      const wasPaused = !app.ticker.started;
-      if (wasPaused) time = now;
-      else advanceTo(inputTime > 0 && inputTime < now ? inputTime : now);
-      flight.flap();
-      if (wasPaused) app.start();
-    },
-  };
-  window.gameInput = gameInput;
-  window.triggerJump = () => gameInput.flap();
-
-  function manualFlap(event: Event) {
-    audio.unlock();
-    gameInput.flap(event.timeStamp);
+  function onBlink() {
+    if (document.hidden) return;
+    const now = performance.now();
+    const wasPaused = !app.ticker.started;
+    if (wasPaused) time = now;
+    else advanceTo(now);
+    flight.flap();
+    if (wasPaused) app.start();
   }
-  window.addEventListener('keydown', event => {
-    if ((event.code !== 'Space' && event.code !== 'ArrowUp') || event.repeat || event.defaultPrevented) return;
-    if (event.target instanceof HTMLButtonElement && event.target !== action) return;
-    event.preventDefault();
-    manualFlap(event);
-  });
-  canvas.addEventListener('pointerdown', event => {
-    if (event.isPrimary && event.button === 0) manualFlap(event);
-  });
-  action.addEventListener('click', manualFlap);
-  // Touch pointerdowns advance gameplay immediately. iOS grants audio on release.
-  window.addEventListener('pointerup', () => audio.unlock(), { capture: true, once: true });
-  window.addEventListener('click', () => audio.unlock(), { capture: true, once: true });
 
   function showPhase() {
     const { phase } = flight;
@@ -257,9 +229,6 @@ async function bootstrap(): Promise<void> {
     overlay.hidden = phase === 'flying';
     title.hidden = phase !== 'ready';
     gameOver.hidden = phase === 'ready' || phase === 'flying';
-    action.hidden = phase === 'falling';
-    action.textContent = phase === 'ready' ? 'Fly' : 'Try again';
-    help.hidden = phase !== 'ready';
   }
   showPhase();
 
@@ -279,20 +248,11 @@ async function bootstrap(): Promise<void> {
   });
   if (!document.hidden) app.start();
 
-  if (params.get('camera') !== 'off') {
-    void import('./camera').then(({ bindCamera }) => bindCamera())
-      .catch(error => console.error('Unable to load the camera controls.', error));
-  }
+  const { bindCamera } = await import('./camera');
+  bindCamera(onBlink, () => audio.unlock());
 }
 
 void bootstrap().catch(error => {
   console.error(error);
   document.querySelector<HTMLElement>('#game-error')!.hidden = false;
 });
-
-declare global {
-  interface Window {
-    triggerJump: () => void;
-    gameInput?: GameInput;
-  }
-}

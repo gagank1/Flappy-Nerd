@@ -4,7 +4,7 @@
   right: max(8px, env(safe-area-inset-right));
   max-width: calc(100% - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)));
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: flex-end;
   justify-content: flex-end;
   gap: 6px;
@@ -12,7 +12,7 @@
   font-size: 13px;
   line-height: 1.35;
 }
-#camera-stop {
+.camera-tools button {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid #ffffff48;
@@ -23,7 +23,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-#camera-stop:focus-visible { outline: 3px solid #ffcb5b; outline-offset: 2px; }
+.camera-tools button:focus-visible { outline: 3px solid #ffcb5b; outline-offset: 2px; }
 #camera-panel {
   max-width: 260px;
   padding: 8px;
@@ -33,7 +33,7 @@
 #camera-previews { display: flex; align-items: flex-end; gap: 6px; }
 #camera-previews figure { position: relative; width: 64px; margin: 0; }
 #camera-previews .face-crop { width: 92px; }
-#camera-previews canvas, #camera-source {
+#camera-previews canvas {
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -41,16 +41,20 @@
   background: #0b1b22;
   object-fit: contain;
 }
-#face-preview { position: absolute; inset: 0 0 auto; }
-#camera-previews:not(.tracking) canvas { visibility: hidden; }
+/* Keep the inline capture video laid out for Safari's video-frame callbacks.
+   The opaque toggle covers it while the preview is collapsed or expanded. */
+#camera-source { position: absolute; bottom: 1px; right: 16px; width: 2px; height: 2px; }
+#camera-toggle { position: relative; }
+#camera-stop { margin-top: 6px; }
+#camera-previews:not(.tracking) figure:not(.face-crop) canvas { visibility: hidden; }
 #camera-previews figcaption { padding-top: 3px; color: #cad6db; font-size: 11px; white-space: nowrap; }
-#camera-status { margin: 0; }
-#camera-previews:not([hidden]) + #camera-status { margin-top: 8px; }
+#preview-status { margin: 0; }
+#camera-previews:not([hidden]) + #preview-status { margin-top: 8px; }
 
 @media (max-height: 540px) {
   #camera-previews figure { width: 28px; }
   #camera-previews .face-crop { width: 36px; }
   #camera-previews figcaption { display: none; }
   #camera-panel { padding: 6px 8px; }
-  #camera-previews:not([hidden]) + #camera-status { margin-top: 4px; }
+  #camera-previews:not([hidden]) + #preview-status { margin-top: 4px; }
 }

@@ -72,13 +72,6 @@ body {
   text-align: center;
 }
 
-.game-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
 .game-button {
   --face: #ffda9e;
   --ink: #25344a;
@@ -102,24 +95,7 @@ body {
   touch-action: manipulation;
 }
 
-#game-action {
-  min-width: 110px;
-}
-
-#camera-enable {
-  padding-inline: 14px;
-  font-size: 13px;
-}
-
-#game-overlay[data-phase="ready"] #camera-enable:not([hidden]) + #game-action {
-  --face: #284657;
-  --ink: #fff1d2;
-  --edge: #17243a;
-  --shade: #203444;
-  --highlight: #3d6171;
-}
-
-#game-overlay:not([data-phase="ready"]) #camera-enable {
+#game-overlay[data-phase="falling"] .game-actions {
   display: none;
 }
 
@@ -133,32 +109,17 @@ body {
   outline-offset: 4px;
 }
 
-#game-help {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  margin: 12px 0 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
+#camera-status {
+  margin: 8px auto 0;
+  max-width: 32ch;
+  text-align: center;
   color: #fff3d7;
   text-shadow: 0 1px 2px #0c243b, 0 0 3px #0c243b;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
-.tap-help {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .key-help {
-    display: none;
-  }
-
-  .tap-help {
-    display: inline;
-  }
-}
+#camera-status:empty { display: none; }
 
 #game-error {
   position: absolute;
