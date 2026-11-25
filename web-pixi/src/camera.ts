@@ -22,7 +22,7 @@ function eyePreview(id: string) {
   };
 }
 
-export function bindCamera() {
+export function bindCamera(onBlink: () => void, unlockAudio: () => void) {
   const params = new URLSearchParams(location.search);
   const capturePreference = params.get('capture');
   const requestedCutoff = Number(params.get('closed'));
@@ -33,18 +33,33 @@ export function bindCamera() {
   const stopButton = document.getElementById('camera-stop') as HTMLButtonElement;
   const tools = document.querySelector<HTMLElement>('.camera-tools')!;
   const status = document.getElementById('camera-status')!;
+  const previewStatus = document.getElementById('preview-status')!;
+  const panel = document.getElementById('camera-panel')!;
+  const toggle = document.getElementById('camera-toggle') as HTMLButtonElement;
+  const overlay = document.getElementById('game-overlay')!;
   const previews = document.getElementById('camera-previews')!;
   const video = document.getElementById('camera-source') as HTMLVideoElement;
   const face = document.getElementById('face-preview') as HTMLCanvasElement;
   let active: AbortController | undefined;
 
+  function setPreview(open: boolean) {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'Hide camera preview' : 'Show camera preview';
+  }
+
+  function setStatus(message: string) {
+    if (status.textContent === message) return;
+    status.textContent = previewStatus.textContent = message;
+  }
+
   function stop(message = '') {
     active?.abort();
     active = undefined;
     enable.hidden = false;
-    stopButton.hidden = true;
-    tools.hidden = !message;
-    status.textContent = message;
+    tools.hidden = true;
+    setPreview(false);
+    setStatus(message);
     previews.hidden = true;
   }
 
@@ -126,7 +141,6 @@ export function bindCamera() {
     try {
       enable.hidden = true;
       tools.hidden = false;
-      stopButton.hidden = false;
       if (!window.isSecureContext) throw new Error('Open the game over HTTPS to use the camera.');
       if ((!replayPath && !navigator.mediaDevices?.getUserMedia) || !window.createImageBitmap || !window.OffscreenCanvas) {
         throw new Error('Camera preview requires a browser with video-frame and worker canvas support.');
@@ -135,7 +149,7 @@ export function bindCamera() {
       if (replayUrl) {
         if (replayUrl.origin !== location.origin) throw new Error('The replay must be served alongside the game.');
       } else {
-        status.textContent = 'Waiting for camera access…';
+        setStatus('Waiting for camera access…');
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false, video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
         });
@@ -155,7 +169,7 @@ export function bindCamera() {
       if (signal.aborted) return;
       const faceContext = face.getContext('2d')!;
       const drawLeft = eyePreview('left-eye'), drawRight = eyePreview('right-eye');
-      status.textContent = 'Loading camera controls…';
+      setStatus('Loading camera controls…');
       worker = new Worker(new URL('./camera.worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = event => { if (!signal.aborted) fail(new Error(event.message || 'The camera worker stopped.')); };
       worker.onmessage = ({ data }: MessageEvent<CameraReply>) => {
@@ -169,7 +183,7 @@ export function bindCamera() {
           const revision = orientationRevision;
           gate.update(null, performance.now());
           previews.classList.remove('tracking');
-          status.textContent = 'Aligning camera preview…';
+          setStatus('Aligning camera preview…');
           createImageBitmap(video).then(reference => {
             if (signal.aborted || revision !== orientationRevision) { reference.close(); return; }
             worker!.postMessage({ type: 'orientation', reference } satisfies CameraRequest, [reference]);
@@ -177,7 +191,7 @@ export function bindCamera() {
           return;
         }
         if (data.type === 'ready') {
-          status.textContent = 'Starting camera controls…';
+          setStatus('Starting camera controls…');
           if (stream && capturePreference !== 'callback' && data.processorSupported) {
             const track = stream.getVideoTracks()[0];
             const Handle = (window as Window & { MediaStreamTrackHandle?: new (track: MediaStreamTrack) => Transferable }).MediaStreamTrackHandle;
@@ -205,17 +219,27 @@ export function bindCamera() {
         busy = false;
         if (directCapture && data.timeMs <= orientationChangedAt) { data.preview?.face.close(); return; }
         previews.classList.toggle('tracking', Boolean(data.preview));
-        if (data.preview) {
-          faceContext.clearRect(0, 0, face.width, face.height);
-          faceContext.drawImage(data.preview.face, 0, 0);
-          data.preview.face.close();
-          drawLeft(data.preview.left);
-          drawRight(data.preview.right);
+        if (!panel.hidden) {
+          if (data.preview) {
+            faceContext.drawImage(data.preview.face, 0, 0, face.width, face.height);
+            drawLeft(data.preview.left);
+            drawRight(data.preview.right);
+          } else if (video.videoWidth && video.videoHeight) {
+            const scale = Math.min(face.width / video.videoWidth, face.height / video.videoHeight);
+            const w = video.videoWidth * scale, h = video.videoHeight * scale;
+            faceContext.clearRect(0, 0, face.width, face.height);
+            faceContext.drawImage(video, (face.width - w) / 2, (face.height - h) / 2, w, h);
+          }
         }
-        const message = data.preview ? (data.logits ? 'Blink to flap' : 'Eye crops live') : 'Center one face in the camera.';
-        if (status.textContent !== message) status.textContent = message;
+        data.preview?.face.close();
+        if (!data.preview) setStatus('Center one face in the camera.');
+        else if (replayUrl) setStatus('Camera replay');
+        else if (!data.logits) setStatus('Eye crops live');
+        else if (overlay.dataset.phase === 'landed') setStatus('Blink to try again');
+        else if (overlay.dataset.phase === 'ready') setStatus('Blink to start');
+        else setStatus('Blink to flap');
         const freshScores = data.preview && performance.now() - data.timeMs <= MAX_FRAME_AGE_MS ? data.logits : null;
-        if (gate.update(freshScores, data.timeMs)) window.triggerJump();
+        if (!replayUrl && gate.update(freshScores, data.timeMs)) onBlink();
       };
       const absolute = (path: string) => new URL(path, document.baseURI).href;
       worker.postMessage({
@@ -228,7 +252,11 @@ export function bindCamera() {
   }
 
   if (previewOnly) enable.textContent = 'Preview camera';
-  enable.addEventListener('click', () => void start());
+  enable.addEventListener('click', () => {
+    unlockAudio();
+    void start();
+  });
+  toggle.addEventListener('click', () => setPreview(panel.hidden));
   stopButton.addEventListener('click', () => stop());
   enable.hidden = false;
   document.addEventListener('visibilitychange', () => { if (document.hidden && active) stop(); });

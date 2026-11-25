@@ -63,6 +63,7 @@ test('the first camera opt-in loads the local models and CDN runtimes and proces
   const origin = new URL(baseURL).origin;
   expect(assets.some(url => url.origin === origin && url.pathname.endsWith('.tflite'))).toBe(true);
   expect(assets.some(url => url.origin === origin && url.pathname.endsWith('.onnx'))).toBe(true);
+  await page.getByRole('button', { name: 'Show camera preview' }).click();
   await page.getByRole('button', { name: 'Stop camera' }).click();
 });
 
@@ -90,6 +91,7 @@ async function openCameraFixture(page, mode = 'frames', search = '') {
         } : null;
         reply({ data: { type: 'result', timeMs: start + pending, preview, logits } });
       },
+      get elapsed() { return Math.round(performance.now() - start); },
       get pending() { return pending; },
       get pendingSince() { return start + pending; },
       get ready() { return Boolean(callback); },
@@ -127,6 +129,14 @@ async function openCameraFixture(page, mode = 'frames', search = '') {
     };
   }, mode);
   await page.goto('/' + search);
+  await page.evaluate(async () => {
+    const { Flight } = await import('/src/flight.ts');
+    const flap = Flight.prototype.flap;
+    Flight.prototype.flap = function () {
+      window.cameraFixture.jumps++;
+      return flap.call(this);
+    };
+  });
   await page.getByRole('button', { name: 'Enable blink controls' }).click();
 }
 
@@ -163,15 +173,19 @@ test('callback capture can be selected on a browser with a worker processor', as
   expect(result.usedProcessor).toBe(false);
 });
 
-test('a denied camera leaves manual game input available', async ({ page }) => {
+test('a denied camera leaves the game at the start screen with a retry', async ({ page }) => {
   await openCameraFixture(page, 'deny');
   await expect(page.getByRole('status')).toContainText('Camera access was denied');
   await expect(page.getByRole('button', { name: 'Enable blink controls' })).toBeVisible();
-  expect(await page.evaluate(() => { window.triggerJump(); return Boolean(window.gameInput); })).toBe(true);
+  await page.locator('#game-canvas').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Space');
+  await expect(page.locator('#game-overlay')).toHaveAttribute('data-phase', 'ready');
+  expect(await page.evaluate(() => window.cameraFixture.jumps)).toBe(0);
 });
 
 test('stopping while permission is pending releases the late stream', async ({ page }) => {
   await openCameraFixture(page, 'permission');
+  await page.getByRole('button', { name: 'Show camera preview' }).click();
   await page.getByRole('button', { name: 'Stop camera' }).click();
   await page.evaluate(() => window.cameraFixture.grant());
   await expect.poll(() => page.evaluate(() => window.cameraFixture.track?.readyState)).toBe('ended');
@@ -181,11 +195,18 @@ test('stopping while permission is pending releases the late stream', async ({ p
 test('the default camera gate jumps on the first high-confidence bilateral frame', async ({ page }) => {
   await openCameraFixture(page);
   await page.waitForFunction(() => window.cameraFixture.ready);
-  await page.evaluate(() => {
-    const flap = window.triggerJump;
-    window.triggerJump = () => { window.cameraFixture.jumps++; flap(); };
-    window.cameraFixture.tick(0);
-  });
+  const panel = page.locator('#camera-panel');
+  const toggle = page.getByRole('button', { name: 'Show camera preview' });
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('button', { name: 'Hide camera preview' }).click();
+  await expect(panel).toBeHidden();
+  await page.keyboard.press('ArrowUp');
+  await page.locator('#game-canvas').click({ position: { x: 5, y: 5 } });
+  await expect(page.locator('#game-overlay')).toHaveAttribute('data-phase', 'ready');
+  await page.evaluate(() => window.cameraFixture.tick(0));
   await page.waitForFunction(() => window.cameraFixture.pending === 0);
   await page.evaluate(async () => {
     await window.cameraFixture.finish([-4, -4]);
@@ -198,15 +219,24 @@ test('the default camera gate jumps on the first high-confidence bilateral frame
   await page.waitForFunction(() => window.cameraFixture.pending === 66);
   await page.evaluate(() => window.cameraFixture.finish([2.6, 2.6])); // 0.931, above the cutoff
   expect(await page.evaluate(() => window.cameraFixture.jumps)).toBe(1);
+  await expect(page.locator('#game-overlay')).toHaveAttribute('data-phase', 'flying');
+  await page.keyboard.press('Space');
+  await page.locator('#game-canvas').click({ position: { x: 5, y: 5 } });
+  expect(await page.evaluate(() => window.cameraFixture.jumps)).toBe(1);
+  await expect(page.locator('#game-overlay')).toHaveAttribute('data-phase', 'landed');
+  const landedTime = await page.evaluate(() => window.cameraFixture.elapsed);
+  await page.evaluate(t => window.cameraFixture.tick(t), landedTime);
+  await page.waitForFunction(t => window.cameraFixture.pending === t, landedTime);
+  await page.evaluate(() => window.cameraFixture.finish([-4, -4]));
+  await page.evaluate(t => window.cameraFixture.tick(t), landedTime + 33);
+  await page.waitForFunction(t => window.cameraFixture.pending === t, landedTime + 33);
+  await page.evaluate(() => window.cameraFixture.finish([3, 3]));
+  await expect(page.locator('#game-overlay')).toHaveAttribute('data-phase', 'ready');
 });
 
 test('one in-flight frame, jumps from score pairs and stale-reply cleanup', async ({ page }) => {
   await openCameraFixture(page);
   await page.waitForFunction(() => window.cameraFixture.ready);
-  await page.evaluate(() => {
-    const flap = window.triggerJump;
-    window.triggerJump = () => { window.cameraFixture.jumps++; flap(); };
-  });
   async function frame(time, scores, found = true) {
     await page.evaluate(time => window.cameraFixture.tick(time), time);
     await page.waitForFunction(time => window.cameraFixture.pending === time, time);
@@ -233,6 +263,7 @@ test('one in-flight frame, jumps from score pairs and stale-reply cleanup', asyn
   expect(await page.evaluate(() => window.cameraFixture.jumps)).toBe(1);
   await page.evaluate(() => window.cameraFixture.tick(440));
   await page.waitForFunction(() => window.cameraFixture.pending === 440);
+  await page.getByRole('button', { name: 'Show camera preview' }).click();
   await page.getByRole('button', { name: 'Stop camera' }).click();
   await page.evaluate(() => window.cameraFixture.finish([3, 3]));
   expect(await page.evaluate(() => [window.cameraFixture.jumps, window.cameraFixture.track.readyState,

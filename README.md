@@ -1,6 +1,6 @@
 # Blinky Bird
 
-A full-screen, single-gap browser flyer with blink, keyboard, and touch controls.
+A full-screen, single-gap browser flyer controlled by blinking.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. Select **Enable blink controls** and allow the front camera, or tap the playfield or press Space or Up Arrow to fly.
+Open <http://localhost:5173>. Select **Enable blink controls** and allow the front camera. Blink to start and flap. **Show camera preview** opens the face and eye views while you play.
 
 ## Run with Docker
 
@@ -21,7 +21,7 @@ docker run -it --rm -p 8080:8080 flappy-nerd
 
 Open <http://localhost:8080>. Blinky Bird prefers WebGPU and falls back to WebGL.
 
-Blink controls require localhost or HTTPS. [Development guide, camera setup, and measurements](web-pixi/README.md)
+Blink controls require localhost or HTTPS. [Development guide and camera measurements](web-pixi/README.md) · [iPhone Safari tap investigation](web-pixi/README.md#why-tap-controls-were-removed)
 
 The image serves the Vite build, including the tracked `web-pixi/src/assets/blinknet-fp32.onnx` model and the face detector. nginx listens on `PORT` (defaults to `8080`).
 

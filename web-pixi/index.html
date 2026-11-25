@@ -14,36 +14,28 @@
         <h1 id="game-title"><img src="/src/assets/flight/ready.png" alt="Blinky Bird" /></h1>
         <h2 id="game-over" hidden><img src="/src/assets/flight/over.png" alt="Flight over" /></h2>
         <div class="game-actions">
-          <div class="game-buttons">
-            <button id="camera-enable" class="game-button" type="button" aria-controls="camera-panel" hidden>Enable blink controls</button>
-            <button id="game-action" class="game-button" type="button">Fly</button>
-          </div>
-          <p id="game-help">
-            <span class="key-help">Space or ↑ to flap</span>
-            <span class="tap-help">Tap anywhere to flap</span>
-          </p>
+          <button id="camera-enable" class="game-button" type="button" hidden>Enable blink controls</button>
+          <p id="camera-status" role="status"></p>
         </div>
       </div>
       <p id="game-error" role="alert" hidden>Unable to start the game. Reload to try again.</p>
       <aside class="camera-tools" aria-label="Camera controls" hidden>
-        <div id="camera-panel">
+        <video id="camera-source" playsinline muted autoplay aria-hidden="true"></video>
+        <div id="camera-panel" hidden>
           <div id="camera-previews" hidden>
             <figure class="face-crop">
-              <video id="camera-source" playsinline muted autoplay aria-label="Front camera"></video>
               <canvas id="face-preview" width="96" height="96" aria-label="Detected face"></canvas>
               <figcaption>Face</figcaption>
             </figure>
             <figure><canvas id="left-eye" width="64" height="64" aria-label="Left eye"></canvas><figcaption>Left eye</figcaption></figure>
             <figure><canvas id="right-eye" width="64" height="64" aria-label="Right eye"></canvas><figcaption>Right eye</figcaption></figure>
           </div>
-          <p id="camera-status" role="status"></p>
+          <p id="preview-status"></p>
+          <button id="camera-stop" type="button">Stop camera</button>
         </div>
-        <button id="camera-stop" type="button" hidden>Stop camera</button>
+        <button id="camera-toggle" type="button" aria-controls="camera-panel" aria-expanded="false">Show camera preview</button>
       </aside>
     </main>
-    <script>
-      window.triggerJump = () => window.gameInput?.flap();
-    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
