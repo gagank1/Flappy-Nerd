@@ -1,0 +1,173 @@
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #17243a;
+  color: #fff1d2;
+  font-family: 'Courier Prime', ui-monospace, monospace;
+  user-select: none;
+}
+
+#game-container {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#game-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#game-title,
+#game-over {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+#game-title {
+  top: 13%;
+  width: min(76vw, 34dvh);
+}
+
+#game-over {
+  top: 24%;
+  width: min(76vw, 32dvh);
+}
+
+#game-title img,
+#game-over img {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+.game-actions {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.game-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.game-button {
+  --face: #ffda9e;
+  --ink: #25344a;
+  --edge: #24324a;
+  --shade: #e4a46e;
+  --highlight: #ffe9b9;
+  --depth: 4px;
+  min-height: 46px;
+  border: 2px solid var(--edge);
+  padding: 8px 21px;
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: 0 var(--depth) var(--edge), inset 0 -3px var(--shade), inset 0 2px var(--highlight);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+#game-action {
+  min-width: 110px;
+}
+
+#camera-enable {
+  padding-inline: 14px;
+  font-size: 13px;
+}
+
+#game-overlay[data-phase="ready"] #camera-enable:not([hidden]) + #game-action {
+  --face: #284657;
+  --ink: #fff1d2;
+  --edge: #17243a;
+  --shade: #203444;
+  --highlight: #3d6171;
+}
+
+#game-overlay:not([data-phase="ready"]) #camera-enable {
+  display: none;
+}
+
+.game-button:active {
+  --depth: 2px;
+  transform: translateY(2px);
+}
+
+.game-button:focus-visible {
+  outline: 2px solid #fff1d2;
+  outline-offset: 4px;
+}
+
+#game-help {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin: 12px 0 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #fff3d7;
+  text-shadow: 0 1px 2px #0c243b, 0 0 3px #0c243b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tap-help {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .key-help {
+    display: none;
+  }
+
+  .tap-help {
+    display: inline;
+  }
+}
+
+#game-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% - 32px);
+  margin: 0;
+  padding: 16px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: #17243a;
+}

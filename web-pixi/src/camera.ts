@@ -27,22 +27,21 @@ export function bindCamera() {
   const cutoff = requestedCutoff > 0.3 && requestedCutoff < 1 ? requestedCutoff : DEFAULT_CLOSED_PROBABILITY;
   const previewOnly = params.get('blink') === 'off';
   const replayPath = params.get('replay');
-  const toggle = document.getElementById('camera-toggle') as HTMLButtonElement;
-  const panel = document.getElementById('camera-panel')!;
+  const enable = document.getElementById('camera-enable') as HTMLButtonElement;
+  const stopButton = document.getElementById('camera-stop') as HTMLButtonElement;
+  const tools = document.querySelector<HTMLElement>('.camera-tools')!;
   const status = document.getElementById('camera-status')!;
   const previews = document.getElementById('camera-previews')!;
   const video = document.getElementById('camera-source') as HTMLVideoElement;
   const face = document.getElementById('face-preview') as HTMLCanvasElement;
-  const faceContext = face.getContext('2d')!;
-  const drawLeft = eyePreview('left-eye'), drawRight = eyePreview('right-eye');
   let active: AbortController | undefined;
 
   function stop(message = '') {
     active?.abort();
     active = undefined;
-    toggle.textContent = 'Preview camera';
-    toggle.setAttribute('aria-expanded', String(Boolean(message)));
-    panel.hidden = !message;
+    enable.hidden = false;
+    stopButton.hidden = true;
+    tools.hidden = !message;
     status.textContent = message;
     previews.hidden = true;
   }
@@ -58,6 +57,7 @@ export function bindCamera() {
   }
 
   async function start() {
+    if (active) return;
     const session = new AbortController();
     active = session;
     const { signal } = session;
@@ -122,9 +122,9 @@ export function bindCamera() {
     }
 
     try {
-      toggle.textContent = 'Stop camera';
-      toggle.setAttribute('aria-expanded', 'true');
-      panel.hidden = false;
+      enable.hidden = true;
+      tools.hidden = false;
+      stopButton.hidden = false;
       if (!window.isSecureContext) throw new Error('Open the game over HTTPS to use the camera.');
       if ((!replayPath && !navigator.mediaDevices?.getUserMedia) || !window.createImageBitmap || !window.OffscreenCanvas) {
         throw new Error('Camera preview requires a browser with video-frame and worker canvas support.');
@@ -151,6 +151,8 @@ export function bindCamera() {
         await video.play();
       }
       if (signal.aborted) return;
+      const faceContext = face.getContext('2d')!;
+      const drawLeft = eyePreview('left-eye'), drawRight = eyePreview('right-eye');
       status.textContent = 'Loading camera controls…';
       worker = new Worker(new URL('./camera.worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = event => { if (!signal.aborted) fail(new Error(event.message || 'The camera worker stopped.')); };
@@ -208,7 +210,7 @@ export function bindCamera() {
           drawLeft(data.preview.left);
           drawRight(data.preview.right);
         }
-        const message = data.preview ? (data.logits ? 'Blink controls active' : 'Eye crops live') : 'Center one face in the camera.';
+        const message = data.preview ? (data.logits ? 'Blink to flap' : 'Eye crops live') : 'Center one face in the camera.';
         if (status.textContent !== message) status.textContent = message;
         const freshScores = data.preview && performance.now() - data.timeMs <= MAX_FRAME_AGE_MS ? data.logits : null;
         if (gate.update(freshScores, data.timeMs)) window.triggerJump();
@@ -223,8 +225,10 @@ export function bindCamera() {
     }
   }
 
-  toggle.addEventListener('click', () => active ? stop() : void start());
-  toggle.disabled = false;
+  if (previewOnly) enable.textContent = 'Preview camera';
+  enable.addEventListener('click', () => void start());
+  stopButton.addEventListener('click', () => stop());
+  enable.hidden = false;
   document.addEventListener('visibilitychange', () => { if (document.hidden && active) stop(); });
   window.addEventListener('pagehide', () => { if (active) stop(); });
 }
