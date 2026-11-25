@@ -2,91 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flappy Nerd - Pixi</title>
-    <style>
-      * {
-        box-sizing: border-box;
-      }
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        background: #111;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        user-select: none;
-        touch-action: manipulation;
-      }
-      #game-container {
-        position: relative;
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      }
-      #game-canvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-      }
-      #flap-button {
-        position: absolute;
-        bottom: 24px;
-        right: 24px;
-        padding: 16px 24px;
-        font-size: 1.125rem;
-        border-radius: 999px;
-        border: none;
-        background: rgba(255, 255, 255, 0.85);
-        color: #222;
-        font-weight: 600;
-        cursor: pointer;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-      }
-      #flap-button:active {
-        transform: translateY(2px);
-      }
-      @media (hover: none) and (pointer: coarse) {
-        #flap-button {
-          display: block;
-        }
-      }
-      @media (hover: hover) and (pointer: fine) {
-        #flap-button {
-          display: none;
-        }
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Blinky Bird</title>
+    <link rel="icon" type="image/png" href="/src/assets/flight/icon.png" />
+    <link rel="stylesheet" href="/src/game.css" />
   </head>
   <body>
-    <div id="game-container">
-      <canvas id="game-canvas"></canvas>
-      <button id="flap-button" type="button">Flap</button>
-      <aside class="camera-tools" aria-label="Camera preview">
-        <div class="camera-actions">
-          <button id="camera-toggle" type="button" aria-expanded="false" aria-controls="camera-panel" disabled>Preview camera</button>
+    <main id="game-container">
+      <canvas id="game-canvas" aria-label="Blinky Bird playfield"></canvas>
+      <div id="game-overlay" hidden>
+        <h1 id="game-title"><img src="/src/assets/flight/ready.png" alt="Blinky Bird" /></h1>
+        <h2 id="game-over" hidden><img src="/src/assets/flight/over.png" alt="Flight over" /></h2>
+        <div class="game-actions">
+          <div class="game-buttons">
+            <button id="camera-enable" class="game-button" type="button" aria-controls="camera-panel" hidden>Enable blink controls</button>
+            <button id="game-action" class="game-button" type="button">Fly</button>
+          </div>
+          <p id="game-help">
+            <span class="key-help">Space or ↑ to flap</span>
+            <span class="tap-help">Tap anywhere to flap</span>
+          </p>
         </div>
-        <div id="camera-panel" hidden>
+      </div>
+      <p id="game-error" role="alert" hidden>Unable to start the game. Reload to try again.</p>
+      <aside class="camera-tools" aria-label="Camera controls" hidden>
+        <div id="camera-panel">
           <div id="camera-previews" hidden>
             <figure class="face-crop">
               <video id="camera-source" playsinline muted autoplay aria-label="Front camera"></video>
               <canvas id="face-preview" width="96" height="96" aria-label="Detected face"></canvas>
               <figcaption>Face</figcaption>
             </figure>
-            <figure><canvas id="left-eye" width="64" height="64"></canvas><figcaption>Left eye</figcaption></figure>
-            <figure><canvas id="right-eye" width="64" height="64"></canvas><figcaption>Right eye</figcaption></figure>
+            <figure><canvas id="left-eye" width="64" height="64" aria-label="Left eye"></canvas><figcaption>Left eye</figcaption></figure>
+            <figure><canvas id="right-eye" width="64" height="64" aria-label="Right eye"></canvas><figcaption>Right eye</figcaption></figure>
           </div>
           <p id="camera-status" role="status"></p>
         </div>
+        <button id="camera-stop" type="button" hidden>Stop camera</button>
       </aside>
-    </div>
+    </main>
     <script>
-      window.gameInput = undefined;
-      window.triggerJump = () => window.gameInput && window.gameInput.flap();
+      window.triggerJump = () => window.gameInput?.flap();
     </script>
     <script type="module" src="/src/main.ts"></script>
   </body>

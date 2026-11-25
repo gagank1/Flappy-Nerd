@@ -1,24 +1,26 @@
-# Flappy Nerd (PixiJS)
+# Blinky Bird (PixiJS)
 
-A WebGPU-first PixiJS port of the original Java Flappy Nerd prototype. The game keeps the same physics constants and gameplay feel while running directly in the browser.
+A full-screen, single-gap flyer with original pixel art and sound cues. Tap the playfield or press Space or Up Arrow to fly. Pass through the opening to score a point. After the bird lands, choose **Try again** to return to the start screen.
 
 ## Getting started
 
 ```bash
 cd web-pixi
-npm install
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173> in your browser. PixiJS will try to use WebGPU automatically and fall back to WebGL2 if WebGPU is unavailable.
+Open <http://localhost:5173> in your browser. PixiJS 8.23.0 prefers WebGPU with a WebGL fallback. The project includes the official PixiJS agent skills. [2D skill](../.agents/skills/pixijs/SKILL.md) · [3D companion](../.agents/skills/pixijs-3d/SKILL.md) · [MIT notice](../.agents/skills/PIXIJS-LICENSE.txt)
 
-## Building
+## Build and test
 
 ```bash
 npm run build
+npx playwright install chromium
+npm test
 ```
 
-The production bundle is emitted to `dist/`.
+The production bundle is emitted to `dist/`. Playwright covers flight timing, touch and keyboard input, display changes, eye preprocessing, blink gating, and the camera lifecycle. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
 
 ## Previewing the production build
 
@@ -30,8 +32,8 @@ Then open the displayed local URL.
 
 ## Debug flags
 
-- Append `?debug=1` to highlight collision rectangles.
-- Append `?fps=uncapped` to allow the render loop to run without requestAnimationFrame clamping (still uses a fixed-step simulation under the hood).
+- Append `?debug=1` to show the bird and pipe collision bounds and the ground line.
+- Append `?camera=off` to hide blink controls for a camera-free visual check.
 
 ## Blink-tap hook
 
@@ -39,7 +41,7 @@ The global function `window.triggerJump()` is available and will trigger the sam
 
 ## Blink controls
 
-Open the game on localhost or over HTTPS, tap **Preview camera**, and allow the front camera. Keep one face in view. The preview shows the face and the two grayscale eye crops. **Stop camera** or hiding the page releases the camera. Keyboard, touch, and mouse input also work with the camera off.
+Open the game on localhost or over HTTPS and select **Enable blink controls** on the start screen. Allow the front camera, keep one face in view, and blink to fly. The preview shows the face and both grayscale eye crops. **Stop camera** or hiding the page releases the camera. Keyboard, touch, and mouse input are available too.
 
 The game requests 640 × 480 at an ideal 60 FPS. It reads the camera track in a dedicated worker when supported and falls back to video frame callbacks. At startup and after rotation, the worker matches the sensor frame to the upright HTML video preview before detecting a face. This matters on iPhone Safari, where a portrait sensor frame can arrive sideways. The worker draws the entire oriented frame once so both eye crops use the same coordinate system as the detector.
 
@@ -65,8 +67,6 @@ In a separate 30 FPS test the direct worker beat callback capture in all five pa
 
 Replaying the 0.925 threshold on ten rounds produced jumps on 29/30 prompted blinks, 4/20 winks and 0/60 open-eye intervals. Two fresh rounds with that threshold actively controlling the game caught 5/6 blinks and triggered on 1/4 winks. These observations describe one player's tradeoff. Lowering the cutoff to 0.90 recovered one additional blink and triggered on one additional wink across all ten rounds.
 
-Run `npx playwright install chromium` followed by `npm test` for the preprocessing, gate and camera lifecycle checks. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
+## Display and timing
 
-## Display resolution
-
-The Pixi scene uses a 1200×800 logical canvas so that all world coordinates line up with the original Java implementation. The renderer still scales responsively to fit the browser window.
+The canvas fills the browser viewport at the reported device pixel ratio. Bird size, gap height, and scroll speed scale with viewport height, so wider screens reveal more of the course and a rotation preserves the current flight. The ground and pipes scroll at the same speed. Pixi advances the physics using elapsed seconds and draws on each available browser animation frame. After landing, the scene redraws on resize and resumes the animation loop on retry. Jump heights and pipe cadence were calibrated against FlapPyBird. [Timing reference](https://github.com/sourabhv/FlapPyBird/tree/95af73307f7c05f2ba8f208e911097cbb56b689a)

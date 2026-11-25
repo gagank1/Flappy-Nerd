@@ -26,12 +26,10 @@ test('the first camera opt-in loads the local detector and classifier and proces
     const url = new URL(request.url());
     if (/\.(wasm|tflite|onnx)$/.test(url.pathname) && !url.searchParams.has('url')) assets.push(url);
   });
-  await page.goto('/');
-  const toggle = page.getByRole('button', { name: 'Preview camera' });
-  await expect(toggle).toBeEnabled();
-  expect(assets).toHaveLength(0);
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
+    window.cameraRequests = 0;
     navigator.mediaDevices.getUserMedia = async () => {
+      window.cameraRequests++;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 128;
       const ctx = canvas.getContext('2d');
@@ -46,8 +44,14 @@ test('the first camera opt-in loads the local detector and classifier and proces
       return stream;
     };
   });
-  await toggle.click();
+  await page.goto('/');
+  const enable = page.getByRole('button', { name: 'Enable blink controls' });
+  await expect(enable).toBeVisible();
+  expect(assets).toHaveLength(0);
+  expect(await page.evaluate(() => window.cameraRequests)).toBe(0);
+  await enable.click();
   await expect(page.getByRole('status')).toContainText('Center one face', { timeout: 15000 });
+  expect(await page.evaluate(() => window.cameraRequests)).toBe(1);
   expect(assets.some(url => url.pathname.endsWith('.wasm'))).toBe(true);
   expect(assets.some(url => url.pathname.endsWith('.tflite'))).toBe(true);
   expect(assets.some(url => url.pathname.endsWith('.onnx'))).toBe(true);
@@ -116,7 +120,7 @@ async function openCameraFixture(page, mode = 'frames', search = '') {
     };
   }, mode);
   await page.goto('/' + search);
-  await page.getByRole('button', { name: 'Preview camera' }).click();
+  await page.getByRole('button', { name: 'Enable blink controls' }).click();
 }
 
 test('live capture prefers a worker track and requests 60 fps', async ({ page }) => {
@@ -155,7 +159,7 @@ test('callback capture can be selected on a browser with a worker processor', as
 test('a denied camera leaves manual game input available', async ({ page }) => {
   await openCameraFixture(page, 'deny');
   await expect(page.getByRole('status')).toContainText('Camera access was denied');
-  await expect(page.getByRole('button', { name: 'Preview camera' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Enable blink controls' })).toBeVisible();
   expect(await page.evaluate(() => { window.triggerJump(); return Boolean(window.gameInput); })).toBe(true);
 });
 
