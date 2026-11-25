@@ -66,6 +66,23 @@
     <div id="game-container">
       <canvas id="game-canvas"></canvas>
       <button id="flap-button" type="button">Flap</button>
+      <aside class="camera-tools" aria-label="Camera preview">
+        <div class="camera-actions">
+          <button id="camera-toggle" type="button" aria-expanded="false" aria-controls="camera-panel" disabled>Preview camera</button>
+        </div>
+        <div id="camera-panel" hidden>
+          <div id="camera-previews" hidden>
+            <figure class="face-crop">
+              <video id="camera-source" playsinline muted autoplay aria-label="Front camera"></video>
+              <canvas id="face-preview" width="96" height="96" aria-label="Detected face"></canvas>
+              <figcaption>Face</figcaption>
+            </figure>
+            <figure><canvas id="left-eye" width="64" height="64"></canvas><figcaption>Left eye</figcaption></figure>
+            <figure><canvas id="right-eye" width="64" height="64"></canvas><figcaption>Right eye</figcaption></figure>
+          </div>
+          <p id="camera-status" role="status"></p>
+        </div>
+      </aside>
     </div>
     <script>
       window.gameInput = undefined;

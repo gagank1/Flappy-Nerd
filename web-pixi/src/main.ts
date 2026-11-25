@@ -9,6 +9,7 @@ import {
   TilingSprite,
   UPDATE_PRIORITY,
 } from 'pixi.js';
+import { bindCamera } from './camera';
 
 const LOGICAL_WIDTH = 1200;
 const LOGICAL_HEIGHT = 800;
@@ -479,18 +480,6 @@ class Game {
       align: 'center',
     },
   });
-  private readonly fpsText: Text = new Text({
-    text: 'FPS: 0',
-    style: {
-      fontFamily: 'Arial Black, sans-serif',
-      fontSize: 32,
-      fill: 0xffffff,
-      stroke: {
-        color: 0x000000,
-        width: 6,
-      },
-    },
-  });
   private readonly titleText: Text = new Text({
     text: 'Flappy Nerd',
     style: {
@@ -520,8 +509,6 @@ class Game {
   private score = 0;
   private framesPassed = 0;
   private scrollDistance = 0;
-  private accumulatedFrames = 0;
-  private fpsTimer = 0;
 
   private homeBirdX = 0;
   private homeBirdY = BIRD_START_Y;
@@ -568,10 +555,6 @@ class Game {
     this.scoreText.anchor.set(0.5, 0.5);
     this.scoreText.position.set(LOGICAL_WIDTH / 2, 100);
     this.world.addChild(this.scoreText);
-
-    this.fpsText.anchor.set(1, 0);
-    this.fpsText.position.set(LOGICAL_WIDTH - 12, 16);
-    this.world.addChild(this.fpsText);
 
     this.titleText.anchor.set(0.5, 0.5);
     this.titleText.position.set(LOGICAL_WIDTH / 2, 150);
@@ -868,17 +851,6 @@ class Game {
       tree.sprite.x = worldX;
     }
   }
-
-  public updateFpsCounter(realDt: number): void {
-    this.accumulatedFrames += 1;
-    this.fpsTimer += realDt;
-    if (this.fpsTimer >= 1) {
-      const fps = Math.round(this.accumulatedFrames / this.fpsTimer);
-      this.fpsText.text = `FPS: ${fps}`;
-      this.fpsTimer = 0;
-      this.accumulatedFrames = 0;
-    }
-  }
 }
 
 class GameInput {
@@ -886,7 +858,7 @@ class GameInput {
 
   public initialize(canvas: HTMLCanvasElement, button: HTMLButtonElement): void {
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Space') {
+      if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
         this.onFlap();
       }
@@ -957,6 +929,7 @@ async function bootstrap(): Promise<void> {
 
   window.gameInput = gameInput;
   window.triggerJump = () => gameInput.flap();
+  bindCamera();
 
   const resize = () => {
     const renderer = app.renderer;
@@ -979,11 +952,9 @@ async function bootstrap(): Promise<void> {
 
   app.ticker.add(
     (ticker) => {
-      const rawDeltaSeconds = ticker.elapsedMS / 1000;
-      const dt = Math.min(rawDeltaSeconds, MAX_FRAME_DELTA);
+      const dt = Math.min(ticker.elapsedMS / 1000, MAX_FRAME_DELTA);
       game.update(dt);
       game.syncSprites();
-      game.updateFpsCounter(rawDeltaSeconds);
     },
     undefined,
     UPDATE_PRIORITY.HIGH,

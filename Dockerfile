@@ -9,4 +9,5 @@ RUN npm run build
 
 FROM nginx:stable-alpine
 WORKDIR /usr/share/nginx/html
+COPY web-pixi/isolation.conf /etc/nginx/conf.d/isolation.conf
 COPY --from=build /workspace/dist .
