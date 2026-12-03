@@ -1,6 +1,14 @@
 # Blinky Bird
 
-A full-screen, single-gap browser flyer controlled by blinking.
+A full-screen, single-gap browser flyer controlled by blinking. [Play Blinky Bird](https://bird.kaushikcodes.com)
+
+## Accounts and high scores
+
+Open **Leaderboard** on the home screen to see the world’s top ten positive scores. You can view it before signing in or enabling the camera. When players tie, the first to save that score ranks higher.
+
+After landing as a guest, choose **Save this score** to claim the run before blinking back to the home screen. To create an account, choose an available username and save a passkey. Returning players select **Sign in with passkey** and choose their credential.
+
+Once signed in, your personal best appears below your username on the home screen. The game saves improvements automatically and shows **New high score!** on the landing screen when a run beats your previous best.
 
 ## Play locally
 
@@ -12,7 +20,7 @@ npm run dev
 
 Open <http://localhost:5173>. Select **Enable blink controls** and allow the front camera. Blink to start and flap. **Show camera preview** opens the face and eye views while you play.
 
-The home leaderboard is public. After landing, choose **Save this score** to create a passkey account or sign in. Signed-in runs automatically update your personal best. [Local account and leaderboard setup](web-pixi/convex/README.md)
+For local accounts and scores, start Convex alongside Vite. [Local backend setup and passkey tests](web-pixi/convex/README.md)
 
 ## Run with Docker
 
@@ -22,6 +30,8 @@ docker run -it --rm -p 8080:8080 flappy-nerd
 ```
 
 Open <http://localhost:8080>. Blinky Bird prefers WebGPU and falls back to WebGL.
+
+To use local accounts and scores in Docker, start the local Convex backend, set its `SITE_URL` to `http://localhost:8080`, and add `--build-arg VITE_CONVEX_URL=http://127.0.0.1:3210` to the build command. Use the API port printed by Convex if it differs.
 
 Blink controls require localhost or HTTPS. [Development guide and camera measurements](web-pixi/README.md) · [iPhone Safari tap investigation](web-pixi/README.md#why-tap-controls-were-removed)
 
@@ -47,4 +57,4 @@ docker push "$image"
 gcloud run deploy blinky-bird --image="$image" --project=blinky-bird-kaushik --region=us-west1 --quiet
 ```
 
-After deploying, open the Hosting URL in a fresh browser session and enable blink controls. Both `.wasm` requests should go to jsDelivr. The BlazeFace `.tflite` and BlinkNet `.onnx` models should load from the game origin. In Chrome, a fresh blink-enabled visit used about 1.39 MB of Firebase transfer after moving the runtimes to jsDelivr, down from 27.4 MB with both binaries served by the game.
+After deploying, open `https://bird.kaushikcodes.com` in a fresh browser session to check the public leaderboard and passkey sign-in. Production passkeys use this domain. Enable blink controls to verify model loading. Both `.wasm` requests should go to jsDelivr. The BlazeFace `.tflite` and BlinkNet `.onnx` models should load from the game origin. In Chrome, a fresh blink-enabled visit used about 1.39 MB of Firebase transfer after moving the runtimes to jsDelivr, down from 27.4 MB with both binaries served by the game.
