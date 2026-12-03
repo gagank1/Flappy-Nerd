@@ -7,7 +7,7 @@ test.use({
   hasTouch: true,
 });
 
-test('only camera opt-in is available on the start screen and resize preserves display density', async ({ page }) => {
+test('the camera stays off on the start screen and resize preserves display density', async ({ page }) => {
   await page.addInitScript(() => {
     window.cameraRequests = 0;
     const matchMedia = window.matchMedia.bind(window);

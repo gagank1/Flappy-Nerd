@@ -132,3 +132,45 @@ body {
   text-align: center;
   background: #17243a;
 }
+
+#home-scores, #result-scores { margin-top: 12px; }
+#score-message, #account-status, #board-status { margin: 10px 0; }
+#score-message { text-shadow: 1px 1px 2px #17243a, -1px -1px 2px #17243a; }
+#account-status:empty, #board-status:empty, #score-message:empty { display: none; }
+.text-action {
+  display: block;
+  margin: 4px auto 0;
+  padding: 9px 12px;
+  border: 0;
+  background: #17243a;
+  color: #fff1d2;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+dialog {
+  width: min(92vw, 25rem);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 20px;
+  border: 3px solid #ffda9e;
+  background: #17243a;
+  color: #fff1d2;
+  text-align: center;
+  box-shadow: 5px 5px #0c1928;
+}
+dialog::backdrop { background: rgb(9 23 37 / 75%); }
+dialog h2 { margin: 0 0 16px; font-size: 1.4rem; }
+dialog form[method="dialog"] { margin-top: 14px; }
+#signup-form { display: grid; gap: 8px; margin-top: 18px; text-align: left; }
+#username { width: 100%; padding: 9px; font: inherit; user-select: text; }
+#board-table { width: 100%; border-collapse: collapse; text-align: left; }
+#board-table th, #board-table td { border-bottom: 1px solid #405468; padding: 5px; }
+#board-table td:nth-child(2) { overflow-wrap: anywhere; }
+#board-table :is(td, th):last-child { text-align: right; }
+#account-open { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-height: 440px) {
+  #game-overlay[data-phase="ready"] .game-actions { top: 65%; }
+  #home-scores { display: inline-block; margin: 0; vertical-align: middle; }
+}
