@@ -1,3 +1,4 @@
+import { bindScores } from './scores';
 import { Application, Container, Graphics, Sprite, Texture, TilingSprite, UPDATE_PRIORITY } from 'pixi.js';
 import { ART_UNIT, BIRD_HEIGHT, BIRD_WIDTH, FLOOR_Y, PIPE_GAP, Flight } from './flight';
 import { loadFlightArt, type FlightArt } from './flight-art';
@@ -205,19 +206,25 @@ async function bootstrap(): Promise<void> {
   }
   watchPixelRatio();
 
+  const scores = bindScores();
   let time = performance.now();
   function advanceTo(nextTime: number) {
     if (nextTime <= time) return;
     const elapsed = Math.min(nextTime - time, 100);
     time = nextTime;
+    const before = flight.phase;
     flight.advance(elapsed / 1000);
+    if (before !== 'landed' && flight.phase === 'landed') {
+      scores.land(flight.score);
+      return true;
+    }
   }
   function onBlink() {
-    if (document.hidden) return;
+    if (document.hidden || scores.dialogOpen()) return;
     const now = performance.now();
     const wasPaused = !app.ticker.started;
     if (wasPaused) time = now;
-    else advanceTo(now);
+    else if (advanceTo(now)) return;
     flight.flap();
     if (wasPaused) app.start();
   }
@@ -226,6 +233,7 @@ async function bootstrap(): Promise<void> {
     const { phase } = flight;
     if (overlay.dataset.phase === phase) return;
     overlay.dataset.phase = phase;
+    scores.showPhase(phase);
     overlay.hidden = phase === 'flying';
     title.hidden = phase !== 'ready';
     gameOver.hidden = phase === 'ready' || phase === 'flying';

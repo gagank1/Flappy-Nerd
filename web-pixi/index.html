@@ -15,9 +15,42 @@
         <h2 id="game-over" hidden><img src="/src/assets/flight/over.png" alt="Flight over" /></h2>
         <div class="game-actions">
           <button id="camera-enable" class="game-button" type="button" hidden>Enable blink controls</button>
+          <div id="home-scores" hidden>
+            <button id="leaderboard-open" class="game-button" type="button">Leaderboard</button>
+            <button id="account-open" class="game-button game-button-dark" type="button">Sign in / Create account</button>
+            <p id="home-best" role="status"></p>
+          </div>
+          <div id="result-scores" hidden>
+            <p id="score-message" role="status"></p>
+            <button id="score-save" class="game-button game-button-dark" type="button">Save this score</button>
+          </div>
           <p id="camera-status" role="status"></p>
         </div>
       </div>
+      <dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title">
+        <h2 id="leaderboard-title">World top 10</h2>
+        <p id="board-status" role="status"></p>
+        <table id="board-table" hidden>
+          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Best</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button id="board-retry" class="game-button" type="button" hidden>Try again</button>
+        <form method="dialog"><button class="text-action" autofocus>Close</button></form>
+      </dialog>
+      <dialog id="account-dialog" aria-labelledby="account-title">
+        <h2 id="account-title">Player account</h2>
+        <div id="guest-actions">
+          <button id="passkey-signin" class="game-button" type="button">Sign in with passkey</button>
+          <form id="signup-form">
+            <label for="username">New username</label>
+            <input id="username" name="username" required maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <button class="game-button" type="submit">Create account</button>
+          </form>
+        </div>
+        <button id="sign-out" class="game-button" type="button" hidden>Sign out</button>
+        <p id="account-status" role="status"></p>
+        <form method="dialog"><button class="text-action">Close</button></form>
+      </dialog>
       <p id="game-error" role="alert" hidden>Unable to start the game. Reload to try again.</p>
       <aside class="camera-tools" aria-label="Camera controls" hidden>
         <video id="camera-source" playsinline muted autoplay aria-hidden="true"></video>

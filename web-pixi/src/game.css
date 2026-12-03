@@ -109,6 +109,32 @@ body {
   outline-offset: 4px;
 }
 
+.game-button-dark {
+  --face: #2e4057;
+  --ink: #ffe3ad;
+  --edge: #192535;
+  --shade: #1f2d40;
+  --highlight: #607589;
+}
+
+/* The idle bird bobs down to 58.4% of the playfield including its wings. */
+#game-overlay[data-phase="ready"] .game-actions {
+  top: 62%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+}
+
+#home-scores {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#camera-enable:not([hidden]) + #home-scores { margin-top: 10px; }
+#home-best { margin: 0; }
+#home-best:empty { display: none; }
+
 #camera-status {
   margin: 8px auto 0;
   max-width: 32ch;
@@ -131,4 +157,69 @@ body {
   transform: translate(-50%, -50%);
   text-align: center;
   background: #17243a;
+}
+
+#result-scores { margin-top: 12px; }
+#score-message, #account-status, #board-status { margin: 10px 0; }
+#home-best, #score-message {
+  color: #fff3d7;
+  font-weight: 700;
+  text-shadow: 1px 1px #17243a, -1px -1px #17243a, 0 2px 2px #17243a;
+}
+#score-message.is-record {
+  color: #ffda9e;
+  font-size: clamp(20px, 4dvh, 32px);
+  text-transform: uppercase;
+  text-shadow: 2px 2px #24324a, -1px -1px #24324a, 0 3px #24324a;
+}
+#account-status:empty, #board-status:empty, #score-message:empty { display: none; }
+.text-action {
+  display: block;
+  margin: 4px auto 0;
+  padding: 9px 12px;
+  border: 0;
+  background: #17243a;
+  color: #fff1d2;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+dialog {
+  width: min(92vw, 25rem);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 20px;
+  border: 3px solid #ffda9e;
+  background: #17243a;
+  color: #fff1d2;
+  text-align: center;
+  box-shadow: 5px 5px #0c1928;
+}
+dialog::backdrop { background: rgb(9 23 37 / 75%); }
+dialog h2 { margin: 0 0 16px; font-size: 1.4rem; }
+dialog form[method="dialog"] { margin-top: 14px; }
+#signup-form { display: grid; gap: 8px; margin-top: 18px; text-align: left; }
+#username { width: 100%; padding: 9px; font: inherit; user-select: text; }
+#board-table { width: 100%; border-collapse: collapse; text-align: left; }
+#board-table th, #board-table td { border-bottom: 1px solid #405468; padding: 5px; }
+#board-table td:nth-child(2) { overflow-wrap: anywhere; }
+#board-table :is(td, th):last-child { text-align: right; }
+#account-open { max-width: 100%; }
+#account-open.player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+@media (max-width: 360px) {
+  #account-open { padding-inline: 12px; font-size: 14px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #game-overlay[data-phase="ready"] .game-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  #home-scores { display: contents; }
+  #game-overlay[data-phase="ready"] .game-button { padding-inline: 10px; font-size: 14px; }
+  #account-open.player-name { max-width: min(100%, 25ch); }
+  #home-best, #game-overlay[data-phase="ready"] #camera-status { flex-basis: 100%; margin: 0; max-width: none; }
 }

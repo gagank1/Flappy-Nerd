@@ -20,7 +20,9 @@ npx playwright install chromium
 npm test
 ```
 
-The production bundle is emitted to `dist/`. Playwright covers flight timing, blink-only input, display changes, eye preprocessing, blink gating, and the camera lifecycle. The camera opt-in test downloads the two WASM runtimes from jsDelivr. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
+The production bundle is emitted to `dist/`. Playwright covers flight timing, blink-only input, display changes, eye preprocessing, blink gating, the camera lifecycle, and the public leaderboard UI. The camera opt-in test downloads the two WASM runtimes from jsDelivr. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
+
+Set `BLINKY_TEST_CONVEX_URL` to a disposable local Convex deployment to also run the account and ranking tests. These exercise passkey registration and sign-in, record messages, failed-save retries, concurrent updates, and ties at tenth place. [Backend setup and full test command](convex/README.md)
 
 ## Previewing the production build
 
