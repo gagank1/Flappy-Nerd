@@ -109,6 +109,32 @@ body {
   outline-offset: 4px;
 }
 
+.game-button-dark {
+  --face: #2e4057;
+  --ink: #ffe3ad;
+  --edge: #192535;
+  --shade: #1f2d40;
+  --highlight: #607589;
+}
+
+/* The idle bird bobs down to 58.4% of the playfield including its wings. */
+#game-overlay[data-phase="ready"] .game-actions {
+  top: 62%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+}
+
+#home-scores {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#camera-enable:not([hidden]) + #home-scores { margin-top: 10px; }
+#home-best { margin: 0; }
+#home-best:empty { display: none; }
+
 #camera-status {
   margin: 8px auto 0;
   max-width: 32ch;
@@ -133,9 +159,19 @@ body {
   background: #17243a;
 }
 
-#home-scores, #result-scores { margin-top: 12px; }
+#result-scores { margin-top: 12px; }
 #score-message, #account-status, #board-status { margin: 10px 0; }
-#score-message { text-shadow: 1px 1px 2px #17243a, -1px -1px 2px #17243a; }
+#home-best, #score-message {
+  color: #fff3d7;
+  font-weight: 700;
+  text-shadow: 1px 1px #17243a, -1px -1px #17243a, 0 2px 2px #17243a;
+}
+#score-message.is-record {
+  color: #ffda9e;
+  font-size: clamp(20px, 4dvh, 32px);
+  text-transform: uppercase;
+  text-shadow: 2px 2px #24324a, -1px -1px #24324a, 0 3px #24324a;
+}
 #account-status:empty, #board-status:empty, #score-message:empty { display: none; }
 .text-action {
   display: block;
@@ -169,8 +205,21 @@ dialog form[method="dialog"] { margin-top: 14px; }
 #board-table th, #board-table td { border-bottom: 1px solid #405468; padding: 5px; }
 #board-table td:nth-child(2) { overflow-wrap: anywhere; }
 #board-table :is(td, th):last-child { text-align: right; }
-#account-open { max-width: 100%; overflow-wrap: anywhere; }
-@media (max-height: 440px) {
-  #game-overlay[data-phase="ready"] .game-actions { top: 65%; }
-  #home-scores { display: inline-block; margin: 0; vertical-align: middle; }
+#account-open { max-width: 100%; }
+#account-open.player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+@media (max-width: 360px) {
+  #account-open { padding-inline: 12px; font-size: 14px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #game-overlay[data-phase="ready"] .game-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  #home-scores { display: contents; }
+  #game-overlay[data-phase="ready"] .game-button { padding-inline: 10px; font-size: 14px; }
+  #account-open.player-name { max-width: min(100%, 25ch); }
+  #home-best, #game-overlay[data-phase="ready"] #camera-status { flex-basis: 100%; margin: 0; max-width: none; }
 }

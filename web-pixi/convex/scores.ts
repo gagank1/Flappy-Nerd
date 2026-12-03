@@ -10,12 +10,22 @@ function validateScore(score: number) {
   if (!Number.isSafeInteger(score) || score < 0) throw new ConvexError('Invalid score.');
 }
 
-async function recordBest(ctx: MutationCtx, id: Id<'users'>, score: number) {
+// Return the previous best from the same transaction that checks and updates it.
+async function updateBest(ctx: MutationCtx, id: Id<'users'>, score: number) {
   const player = await ctx.db.get('users', id);
   if (!player) throw new ConvexError('Player not found.');
-  if (score <= player.highScore) return player.highScore;
-  await ctx.db.patch('users', id, { highScore: score, negativeBestTime: -Date.now() });
-  return score;
+  if (score > player.highScore) {
+    await ctx.db.patch('users', id, { highScore: score, negativeBestTime: -Date.now() });
+  }
+  return player.highScore;
+}
+
+async function claimRun(ctx: MutationCtx, result: FinishSignUpResult | FinishSignInResult, score: number) {
+  if (result.status !== 'complete' || score === 0) return false;
+  const id = ctx.db.normalizeId('users', result.tokens.userId);
+  if (!id) throw new Error('Invalid user returned by authentication');
+  const previousBest = await updateBest(ctx, id, score);
+  return score > previousBest;
 }
 
 export const createUser = internalMutation({
@@ -27,39 +37,31 @@ export const createUser = internalMutation({
 // transaction commits the username, credential, session, and initial best together.
 export const register = mutation({
   args: { username: v.string(), response: v.any(), score: v.number() },
-  handler: async (ctx, { username, response, score }): Promise<FinishSignUpResult> => {
+  handler: async (ctx, { username, response, score }): Promise<FinishSignUpResult & { newHighScore: boolean }> => {
     validateScore(score);
     const result = await ctx.runMutation(api.auth.finishSignUpWithUsernamePasskey, { username, response });
-    if (result.status === 'complete' && score > 0) {
-      const id = ctx.db.normalizeId('users', result.tokens.userId);
-      if (!id) throw new Error('Invalid user returned by registration');
-      await recordBest(ctx, id, score);
-    }
-    return result;
+    return { ...result, newHighScore: await claimRun(ctx, result, score) };
   },
 });
 
 export const signIn = mutation({
   args: { response: v.any(), score: v.number() },
-  handler: async (ctx, { response, score }): Promise<FinishSignInResult> => {
+  handler: async (ctx, { response, score }): Promise<FinishSignInResult & { newHighScore: boolean }> => {
     validateScore(score);
     const result = await ctx.runMutation(api.auth.finishSignInWithUsernamePasskey, { response });
-    if (result.status === 'complete' && score > 0) {
-      const id = ctx.db.normalizeId('users', result.tokens.userId);
-      if (!id) throw new Error('Invalid user returned by sign-in');
-      await recordBest(ctx, id, score);
-    }
-    return result;
+    return { ...result, newHighScore: await claimRun(ctx, result, score) };
   },
 });
 
 export const submitScore = mutation({
-  args: { score: v.number(), expectedUser: v.optional(v.id('users')) },
-  handler: async (ctx, { score, expectedUser }) => {
+  args: { score: v.number(), expectedUser: v.optional(v.id('users')), returnPreviousBest: v.optional(v.boolean()) },
+  handler: async (ctx, { score, expectedUser, returnPreviousBest }) => {
     validateScore(score);
     const id = await getAuthUserId(ctx);
     if (!id || (expectedUser && id !== expectedUser)) throw new ConvexError('Sign in with the player who earned this score.');
-    return recordBest(ctx, id, score);
+    const previousBest = await updateBest(ctx, id, score);
+    // Older game tabs expect the resulting best when they submit a score.
+    return returnPreviousBest ? previousBest : Math.max(previousBest, score);
   },
 });
 

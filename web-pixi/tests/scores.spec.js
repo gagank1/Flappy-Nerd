@@ -33,6 +33,20 @@ async function land(page, score) {
 }
 async function blink(page) { await page.evaluate(() => window.testBlink()); }
 
+test('home controls stay below the idle bird and fit on screen', async ({ page }) => {
+  await page.goto('/');
+  const enable = page.getByRole('button', { name: 'Enable blink controls' });
+  await expect(enable).toBeVisible();
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    for (const button of [enable, page.locator('#leaderboard-open'), page.locator('#account-open')]) {
+      const box = await button.boundingBox();
+      expect(box.y).toBeGreaterThan(height * 0.584);
+      expect(box.y + box.height + 4).toBeLessThanOrEqual(height);
+    }
+  }
+});
+
 test('world board loads per open, retries errors, and ignores gameplay blinks', async ({ page }) => {
   let calls = 0;
   let resume;
@@ -106,26 +120,54 @@ test.describe('local Convex and WebAuthn', () => {
     await land(page, 4);
     await page.locator('#score-save').click();
     await register(page, name);
-    await expect(page.locator('#score-message')).toHaveText('Personal best: 4');
+    await expect(page.locator('#score-message')).toHaveText('New high score!');
+    await expect(page.locator('#home-best')).toBeHidden();
     await openGame(page);
     await expect(page.locator('#account-open')).toHaveText(name);
+    await expect(page.locator('#home-best')).toHaveText('Personal best: 4');
     await logout(page, name);
+    await expect(page.locator('#home-best')).toBeHidden();
     await land(page, 6);
     await page.locator('#score-save').click();
     await page.getByLabel('New username').fill(name.toUpperCase());
     await page.getByRole('button', { name: 'Create account', exact: true }).click();
     await expect(page.locator('#account-status')).toHaveText('That username is already taken.');
     await page.getByRole('button', { name: 'Sign in with passkey' }).click();
-    await expect(page.locator('#score-message')).toHaveText('Personal best: 6');
+    await expect(page.locator('#score-message')).toHaveText('New high score!');
     // Public game controls after reload still use the production Flight implementation.
     await openGame(page);
     await expect(page.locator('#account-open')).toHaveText(name);
+    await expect(page.locator('#home-best')).toHaveText('Personal best: 6');
     await page.route('**/api/mutation', route => route.abort());
     await land(page, 9);
     await expect(page.locator('#score-message')).toContainText('Save pending');
     await page.unroute('**/api/mutation');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.locator('#score-message')).toHaveText('Personal best: 9');
+    await expect(page.locator('#score-message')).toHaveText('New high score!');
+    await blink(page);
+    await expect(page.locator('#home-best')).toHaveText('Personal best: 9');
+    for (const score of [9, 3]) {
+      await land(page, score);
+      await expect(page.locator('#score-message')).toBeEmpty();
+      await expect(page.locator('#home-best')).toBeHidden();
+      await blink(page);
+      await expect(page.locator('#home-best')).toHaveText('Personal best: 9');
+    }
+    // Another device raises the best while this tab still displays 9.
+    await page.evaluate(async () => {
+      const { myProfile, saveScore } = await import('/src/score-service.ts');
+      await saveScore((await myProfile()).id, 15);
+    });
+    await land(page, 12);
+    await expect(page.locator('#score-message')).toBeEmpty();
+    await blink(page);
+    await expect(page.locator('#home-best')).toHaveText('Personal best: 15');
+    await logout(page, name);
+    await land(page, 15);
+    await page.locator('#score-save').click();
+    await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+    await expect(page.locator('#account-dialog')).toBeHidden();
+    await expect(page.locator('#score-message')).toBeEmpty();
   });
 
   test('cancelling enrollment leaves the name available and a zero-point account off the board', async ({ page }) => {
@@ -144,7 +186,9 @@ test.describe('local Convex and WebAuthn', () => {
     await page.getByRole('button', { name: 'Create account', exact: true }).click();
     await expect(page.locator('#account-status')).toContainText('cancelled');
     await register(page, name);
-    await expect(page.locator('#score-message')).toHaveText('Personal best: 0');
+    await expect(page.locator('#score-message')).toBeEmpty();
+    await blink(page);
+    await expect(page.locator('#home-best')).toHaveText('Personal best: 0');
     const publicClient = new ConvexHttpClient(testUrl, { logger: false });
     const rows = await publicClient.query(api.scores.topTen, {});
     expect(rows.every(row => row.highScore > 0 && row.username !== name)).toBe(true);

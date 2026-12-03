@@ -48,7 +48,10 @@ export async function myProfile() {
 }
 export type Player = NonNullable<Awaited<ReturnType<typeof myProfile>>>;
 export async function saveScore(playerId: Player['id'], score: number) {
-  return (await signedClient()).mutation(api.scores.submitScore, { score, expectedUser: playerId });
+  const previousBest = await (await signedClient()).mutation(api.scores.submitScore, {
+    score, expectedUser: playerId, returnPreviousBest: true,
+  });
+  return { highScore: Math.max(previousBest, score), newHighScore: score > previousBest };
 }
 
 function passkeyError(code: string) {
@@ -73,6 +76,7 @@ export async function authenticate(username: string | null, score: number, signa
     } });
     if (result.status !== 'complete') throw passkeyError(result.userError.error);
     await session.setSession(result.tokens);
+    return result.newHighScore;
   } else {
     const start = await client.mutation(api.auth.startAutofillSignInWithUsernamePasskey, {});
     signal.throwIfAborted();
@@ -84,5 +88,6 @@ export async function authenticate(username: string | null, score: number, signa
     } });
     if (result.status !== 'complete') throw passkeyError(result.userError.error);
     await session.setSession(result.tokens);
+    return result.newHighScore;
   }
 }
