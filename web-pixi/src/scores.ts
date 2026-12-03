@@ -25,7 +25,7 @@ export function bindScores() {
   const prefix = 'blinky:' + (import.meta.env.VITE_CONVEX_URL ?? 'offline') + ':';
   let player: Player | null = null;
   let activeSession: string | null | undefined;
-  let result: number | null = null;
+  let result: { score: number; owner: string | null; outcome: 'pending' | 'record' | null } | null = null;
   let firstLanding = false;
   let boardRequest = 0;
   let ceremony: AbortController | undefined;
@@ -36,18 +36,24 @@ export function bindScores() {
 
   function render() {
     openAccount.textContent = player?.username ?? (activeSession ? 'My account' : 'Sign in / Create account');
+    openAccount.classList.toggle('player-name', !!player);
     element('guest-actions').hidden = !!activeSession;
     logout.hidden = !activeSession;
     save.hidden = !!activeSession;
-    save.classList.toggle('game-button', firstLanding);
-    save.classList.toggle('text-action', !firstLanding);
-    let message = '';
+    let best = '';
     if (player) {
-      message = 'Personal best: ' + player.highScore;
-      if (pendingScore(player.id) !== undefined) message += ' · Save pending';
-    } else if (activeSession) message = 'Loading personal best…';
-    else if (firstLanding) message = 'Keep your score with a passkey.';
-    element('score-message').textContent = message;
+      best = 'Personal best: ' + player.highScore;
+      if (pendingScore(player.id) !== undefined) best += ' · Save pending';
+    } else if (activeSession) best = 'Loading personal best…';
+    element('home-best').textContent = best;
+
+    const currentRun = result?.owner === activeSession ? result : null;
+    const message = element('score-message');
+    message.classList.toggle('is-record', currentRun?.outcome === 'record');
+    if (currentRun?.outcome === 'record') message.textContent = 'New high score!';
+    else if (currentRun?.outcome === 'pending') message.textContent = 'Save pending';
+    else if (!activeSession && firstLanding) message.textContent = 'Keep your score with a passkey.';
+    else message.textContent = '';
   }
 
   async function loadBoard() {
@@ -104,12 +110,18 @@ export function bindScores() {
     const id = player.id;
     const score = pendingScore(id);
     if (score === undefined) return;
+    const run = result && result.owner === activeSession && result.score === score ? result : null;
     saving.add(id);
     let success = false;
     try {
-      const best = await saveScore(id, score);
-      if (player?.id === id) player.highScore = Math.max(player.highScore, best);
-      if ((pendingScore(id) ?? 0) <= best) forget(id);
+      const saved = await saveScore(id, score);
+      if (player?.id === id) player.highScore = Math.max(player.highScore, saved.highScore);
+      if (run?.outcome === 'pending') run.outcome = saved.newHighScore ? 'record' : null;
+      if ((pendingScore(id) ?? 0) <= saved.highScore) {
+        forget(id);
+        if (result?.outcome === 'pending' && player?.id === id && result.owner === activeSession
+          && result.score <= saved.highScore) result.outcome = null;
+      }
       success = true;
     } catch { retryLater(); }
     finally { saving.delete(id); render(); }
@@ -161,8 +173,16 @@ export function bindScores() {
     signIn.disabled = input.disabled = signup.querySelector('button')!.disabled = true;
     status.textContent = 'Waiting for passkey…';
     try {
-      await authenticate(username, result ?? 0, action.signal);
-      if (!action.signal.aborted) account.close();
+      const run = result;
+      const newHighScore = await authenticate(username, run?.score ?? 0, action.signal);
+      if (!action.signal.aborted) {
+        if (run) {
+          run.owner = sessionId();
+          run.outcome = newHighScore ? 'record' : null;
+        }
+        render();
+        account.close();
+      }
     } catch (error) {
       if (!action.signal.aborted) {
         status.textContent = error instanceof Error && ['NotAllowedError', 'AbortError'].includes(error.name)
@@ -182,16 +202,21 @@ export function bindScores() {
   return {
     dialogOpen: () => board.open || account.open,
     land(score: number) {
-      result = score;
       firstLanding = false;
       const owner = sessionId();
+      result = { score, owner, outcome: null };
       if (owner) {
         // Capture even when session restoration is still in flight.
         if (player && activeSession === owner) {
-          if (score > player.highScore) remember(player.id, score);
+          if (score > Math.max(player.highScore, pendingScore(player.id) ?? 0)) {
+            result.outcome = 'pending';
+            remember(player.id, score);
+          }
           void flush();
         } else if (score > 0) {
-          remember('session:' + owner, score);
+          const key = 'session:' + owner;
+          if (score > (pendingScore(key) ?? 0)) result.outcome = 'pending';
+          remember(key, score);
           restore(true);
         }
       } else {
