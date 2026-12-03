@@ -4,6 +4,7 @@ WORKDIR /workspace
 COPY ./web-pixi/package.json ./web-pixi/package-lock.json ./
 RUN npm ci
 COPY ./web-pixi .
+ARG VITE_CONVEX_URL
 RUN npm run build
 
 FROM nginx:stable-alpine

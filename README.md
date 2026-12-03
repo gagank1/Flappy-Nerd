@@ -12,6 +12,8 @@ npm run dev
 
 Open <http://localhost:5173>. Select **Enable blink controls** and allow the front camera. Blink to start and flap. **Show camera preview** opens the face and eye views while you play.
 
+The home leaderboard is public. After landing, choose **Save this score** to create a passkey account or sign in. Signed-in runs automatically update your personal best. [Local account and leaderboard setup](web-pixi/convex/README.md)
+
 ## Run with Docker
 
 ```bash
@@ -33,12 +35,14 @@ The custom domain uses Firebase Hosting's Advanced Setup. In Namecheap, keep the
 
 ### Release a commit
 
+Deploy the Convex functions from `web-pixi` with `npx convex deploy`. Export `VITE_CONVEX_URL` with the HTTPS URL of that project’s production deployment. This is the public client URL.
+
 From a clean checkout of the release commit, run these commands at the repository root with Docker and an authenticated `gcloud` CLI.
 
 ```bash
 image="us-west1-docker.pkg.dev/blinky-bird-kaushik/blinky-bird/game:$(git rev-parse --short HEAD)"
 gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
-docker build --platform linux/amd64 -t "$image" .
+docker build --platform linux/amd64 --build-arg VITE_CONVEX_URL="${VITE_CONVEX_URL:?Set the production Convex URL}" -t "$image" .
 docker push "$image"
 gcloud run deploy blinky-bird --image="$image" --project=blinky-bird-kaushik --region=us-west1 --quiet
 ```
