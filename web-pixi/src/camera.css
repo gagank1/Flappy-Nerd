@@ -46,7 +46,6 @@
 #camera-source { position: absolute; bottom: 1px; right: 16px; width: 2px; height: 2px; }
 #camera-toggle { position: relative; }
 #camera-stop { margin-top: 6px; }
-#camera-panel a { margin-left: 8px; color: inherit; }
 #camera-previews:not(.tracking) figure:not(.face-crop) canvas { visibility: hidden; }
 #camera-previews figcaption { padding-top: 3px; color: #cad6db; font-size: 11px; white-space: nowrap; }
 #preview-status { margin: 0; }
