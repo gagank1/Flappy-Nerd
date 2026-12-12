@@ -31,6 +31,22 @@ body {
   touch-action: none;
 }
 
+#github-link {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background: #162c36 padding-box;
+}
+
+#github-link:hover { background-color: #2e4057; }
+#github-link:focus-visible { outline: 2px solid #fff1d2; }
+
 #game-overlay {
   position: absolute;
   inset: 0;
