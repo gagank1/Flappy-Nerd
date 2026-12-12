@@ -1,16 +1,31 @@
 # Blinky Bird
 
-A full-screen, single-gap browser flyer controlled by blinking. [Play Blinky Bird](https://bird.kaushikcodes.com)
+Blink to flap. Guide the bird through the gaps and score a point for each pair of pipes you clear.
 
-## Accounts and high scores
+**[Play Blinky Bird](https://bird.kaushikcodes.com/)** · [BlinkNet on GitHub](https://github.com/gagank1/blinknet) · [Camera benchmarks](web-pixi/README.md#iphone-camera-findings)
 
-Open **Leaderboard** on the home screen to see the world’s top ten positive scores. You can view it before signing in or enabling the camera. When players tie, the first to save that score ranks higher.
+[![Blinky Bird flying between wooden pipes over a lake at sunset](docs/gameplay.png)](https://bird.kaushikcodes.com/)
 
-After landing as a guest, choose **Save this score** to claim the run before blinking back to the home screen. To create an account, choose an available username and save a passkey. Returning players select **Sign in with passkey** and choose their credential.
+Select **Enable blink controls**, allow camera access, and look at the screen with both eyes open. Blink once to start and again to flap. After landing, blink to return home. You can play without an account.
 
-Once signed in, your personal best appears below your username on the home screen. The game saves improvements automatically and shows **New high score!** on the landing screen when a run beats your previous best.
+## How a blink becomes a flap
 
-## Play locally
+1. A [camera worker](web-pixi/src/camera.worker.ts) uses MediaPipe BlazeFace to locate both eyes. It crops each eye, converts it to grayscale, and normalizes it to a 64 × 64 input.
+2. [BlinkNet](https://github.com/gagank1/blinknet), a small CNN trained in PyTorch, scores both eyes in a single ONNX Runtime Web call.
+3. The [blink detector](web-pixi/src/blink.ts) looks for both eyes to go from open to closed. Holding your eyes shut produces only one flap. Reopening them arms the next one.
+4. The [flight simulation](web-pixi/src/flight.ts) advances to the time of the blink before applying the flap. PixiJS draws the scene at the display’s refresh rate using WebGPU or WebGL.
+
+In a [Safari test on one iPhone](web-pixi/README.md#iphone-camera-findings), the worker scored **59.9 frames per second**. The median time from camera capture of the triggering frame to the flap command was **8.4 ms**. That interval excludes the time it takes to close your eyes and the display’s response.
+
+## Camera and accounts
+
+Camera frames and eye crops stay in your browser. The game loads the models from this site and downloads the WebAssembly runtimes from jsDelivr when you enable the camera. Open **Show camera preview** to see the crops or stop the camera. Hiding the page also releases the camera.
+
+Open **Leaderboard** to see the top ten scores. To keep a guest run, choose **Save this score** after landing and register a username and passkey or sign in. Convex saves personal bests. Usernames and best scores can appear publicly, and the first player to save a tied score ranks higher.
+
+## Run locally
+
+Use Node.js 22.12 or newer and npm. The [web app](web-pixi/) includes both models, so you can play without Python, a training dataset, or a backend.
 
 ```bash
 cd web-pixi
@@ -18,43 +33,31 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. Select **Enable blink controls** and allow the front camera. Blink to start and flap. **Show camera preview** opens the face and eye views while you play.
+Open <http://localhost:5173>. Camera access requires localhost or HTTPS. For accounts and scores, follow the [local Convex setup](web-pixi/convex/README.md).
 
-For local accounts and scores, start Convex alongside Vite. [Local backend setup and passkey tests](web-pixi/convex/README.md)
+### Build and test
 
-## Run with Docker
-
-```bash
-docker build -t flappy-nerd .
-docker run -it --rm -p 8080:8080 flappy-nerd
-```
-
-Open <http://localhost:8080>. Blinky Bird prefers WebGPU and falls back to WebGL.
-
-To use local accounts and scores in Docker, start the local Convex backend, set its `SITE_URL` to `http://localhost:8080`, and add `--build-arg VITE_CONVEX_URL=http://127.0.0.1:3210` to the build command. Use the API port printed by Convex if it differs.
-
-Blink controls require localhost or HTTPS. [Development guide and camera measurements](web-pixi/README.md) · [iPhone Safari tap investigation](web-pixi/README.md#why-tap-controls-were-removed)
-
-The image serves the Vite build, including the tracked `web-pixi/src/assets/blinknet-fp32.onnx` model and the face detector. nginx listens on `PORT` (defaults to `8080`).
-
-## Production
-
-The `blinky-bird` Cloud Run service runs in `us-west1` in the `blinky-bird-kaushik` project. It serves the game from nginx with request-based billing and scales to zero when idle. Firebase Hosting manages HTTPS for `bird.kaushikcodes.com` and forwards requests to Cloud Run. [Default Hosting URL](https://blinky-bird-kaushik.web.app) · [Direct Cloud Run URL](https://blinky-bird-768628797249.us-west1.run.app)
-
-The custom domain uses Firebase Hosting's Advanced Setup. In Namecheap, keep the `bird` ownership TXT record with value `hosting-site=blinky-bird-kaushik`. Add an `A` record for `bird` pointing to `199.36.158.100` to route traffic. Firebase Hosting shows the certificate status and any DNS challenges. [Firebase advanced setup](https://firebase.google.com/docs/hosting/custom-domain#advanced_setup)
-
-### Release a commit
-
-Deploy the Convex functions from `web-pixi` with `npx convex deploy`. Export `VITE_CONVEX_URL` with the HTTPS URL of that project’s production deployment. This is the public client URL.
-
-From a clean checkout of the release commit, run these commands at the repository root with Docker and an authenticated `gcloud` CLI.
+From `web-pixi/`, run the TypeScript check, production build, and Playwright tests.
 
 ```bash
-image="us-west1-docker.pkg.dev/blinky-bird-kaushik/blinky-bird/game:$(git rev-parse --short HEAD)"
-gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
-docker build --platform linux/amd64 --build-arg VITE_CONVEX_URL="${VITE_CONVEX_URL:?Set the production Convex URL}" -t "$image" .
-docker push "$image"
-gcloud run deploy blinky-bird --image="$image" --project=blinky-bird-kaushik --region=us-west1 --quiet
+npm run build
+npx playwright install chromium
+npm test
 ```
 
-After deploying, open `https://bird.kaushikcodes.com` in a fresh browser session to check the public leaderboard and passkey sign-in. Production passkeys use this domain. Enable blink controls to verify model loading. Both `.wasm` requests should go to jsDelivr. The BlazeFace `.tflite` and BlinkNet `.onnx` models should load from the game origin. In Chrome, a fresh blink-enabled visit used about 1.39 MB of Firebase transfer after moving the runtimes to jsDelivr, down from 27.4 MB with both binaries served by the game.
+The tests simulate camera input. The [development guide](web-pixi/README.md) covers browser support, performance measurements, and the optional passkey integration tests.
+
+### Docker
+
+From the repository root, run the following commands and open <http://localhost:8080>.
+
+```bash
+docker build -t blinky-bird .
+docker run --rm -p 127.0.0.1:8080:8080 blinky-bird
+```
+
+To enable scores, set `SITE_URL` on your Convex deployment to the exact game origin, such as `http://localhost:8080`. Add `--build-arg VITE_CONVEX_URL=http://127.0.0.1:3210` to the build command, substituting your public Convex API URL. Vite embeds this value in the browser bundle. Keep deployment keys out of build arguments and `VITE_*` variables.
+
+## Model credits
+
+The [camera notices](web-pixi/public/BLINK-CAMERA-LICENSE.txt) cover MediaPipe, BlazeFace, and ONNX Runtime Web and credit the [Closed Open Eyes dataset](https://huggingface.co/datasets/MichalMlodawski/closed-open-eyes) used to train BlinkNet.

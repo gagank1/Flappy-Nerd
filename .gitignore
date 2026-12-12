@@ -1,14 +1,13 @@
-*.class
-
-# Package Files #
-*.jar
-*.war
-*.ear
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-
-web-pixi/dist/
-web-pixi/node_modules/
-web-pixi/test-results/
+.env
+.env.*
+!.env.example
+.convex/
+*.pem
+*.key
+*service-account*.json
+firebase-debug.log*
+node_modules/
+dist/
+test-results/
+playwright-report/
 .DS_Store

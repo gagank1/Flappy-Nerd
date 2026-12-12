@@ -1,8 +1,12 @@
 # Blinky Bird (PixiJS)
 
-A full-screen, single-gap flyer with original pixel art and sound cues. Enable the camera and blink to fly. Pass through the opening to score a point. After the bird lands, blink to return to the start screen.
+[Play Blinky Bird](https://bird.kaushikcodes.com/) · [BlinkNet training and export](https://github.com/gagank1/blinknet)
+
+Enable the camera and blink to fly. Pass through the opening to score a point. After the bird lands, blink to return to the start screen.
 
 ## Getting started
+
+Use Node.js 22.12 or newer. Run these commands from the repository root.
 
 ```bash
 cd web-pixi
@@ -20,7 +24,9 @@ npx playwright install chromium
 npm test
 ```
 
-The production bundle is emitted to `dist/`. Playwright covers flight timing, blink-only input, display changes, eye preprocessing, blink gating, the camera lifecycle, and the public leaderboard UI. The camera opt-in test downloads the two WASM runtimes from jsDelivr. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
+The production bundle is emitted to `dist/`. Keep the generated `THIRD-PARTY-NOTICES.txt` and the [camera notices](public/BLINK-CAMERA-LICENSE.txt) alongside the application when deploying it.
+
+Playwright covers flight timing, blink-only input, display changes, eye preprocessing, blink gating, the camera lifecycle, and the public leaderboard UI. The camera opt-in test downloads the two WASM runtimes from jsDelivr. To use an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test`.
 
 Set `BLINKY_TEST_CONVEX_URL` to a disposable local Convex deployment to also run the account and ranking tests. These exercise passkey registration and sign-in, record messages, failed-save retries, concurrent updates, and ties at tenth place. [Backend setup and full test command](convex/README.md)
 

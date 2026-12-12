@@ -9,6 +9,7 @@ export default defineConfig({
   server: { headers: isolationHeaders },
   preview: { headers: isolationHeaders },
   base: './',
+  build: { license: { fileName: 'THIRD-PARTY-NOTICES.txt' } },
   // Use the ONNX Runtime entry point with a separate loader so Vite leaves the WASM on the CDN.
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm'] },
   // Discover the lazy worker dependency before the first camera session can trigger a dev reload.

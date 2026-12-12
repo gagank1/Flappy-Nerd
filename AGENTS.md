@@ -2,7 +2,7 @@
 
 ## Scope
 
-The maintained application is the PixiJS browser game in web-pixi/. Treat java-og/ and FlappyNerd.jar as legacy artifacts. Read or change them only when the user specifically asks for legacy work.
+The application is the PixiJS browser game in web-pixi/.
 
 ## Repository map
 
@@ -11,7 +11,7 @@ The maintained application is the PixiJS browser game in web-pixi/. Treat java-o
 - web-pixi/src/flight-art.ts loads the original sprite atlas and scenery in web-pixi/src/assets/flight/. web-pixi/src/flight-audio.ts plays the game cues.
 - web-pixi/src/camera.ts and the camera worker own the blink input. The models load when the player opts in.
 - web-pixi/index.html and web-pixi/src/game.css contain the canvas host and controls.
-- web-pixi/package-lock.json is the active npm lockfile. The root lockfile is metadata.
+- web-pixi/package-lock.json is the npm lockfile.
 - Vite uses relative asset paths for local preview and Docker/nginx. Docker builds the game with Node 22.
 
 ## Development and validation
